@@ -1,0 +1,17 @@
+# Local environment variables
+.env
+.env.*
+!.env.example
+
+# Installed dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Private uploaded files
+/server/private_uploads/*
+!/server/private_uploads/.gitkeep
+
+# macOS metadata
+.DS_Store

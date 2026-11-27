@@ -1,0 +1,1 @@
+node_modules\n.env\nprivate_uploads/*\n!private_uploads/.gitkeep\n

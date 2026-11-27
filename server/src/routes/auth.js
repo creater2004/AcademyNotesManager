@@ -1,0 +1,46 @@
+import { Router } from 'express';
+import { OAuth2Client } from 'google-auth-library';
+import jwt from 'jsonwebtoken';
+import crypto from 'node:crypto';
+import User from '../models/User.js';
+import Session from '../models/Session.js';
+import Course from '../models/Course.js';
+import { requireAuth } from '../middleware/auth.js';
+
+const router = Router();
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const hash = s => crypto.createHash('sha256').update(s).digest('hex');
+const validDeviceId = s => typeof s === 'string' && /^[a-zA-Z0-9-]{16,80}$/.test(s);
+
+router.post('/google', async (req, res) => {
+  const { credential, courseId, deviceId } = req.body || {};
+  if (!credential || !validDeviceId(deviceId)) return res.status(400).json({ message: 'Missing credential or valid device id' });
+  const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID });
+  const payload = ticket.getPayload();
+  if (!payload?.email || !payload.email_verified) return res.status(401).json({ message: 'Google email not verified' });
+  let user = await User.findOne({ email: payload.email.toLowerCase() });
+  if (!user) {
+    if (!courseId || !await Course.findById(courseId)) return res.status(400).json({ message: 'Select a valid course' });
+    user = await User.create({ name: payload.name || payload.email, email: payload.email.toLowerCase(), googleId: payload.sub, selectedCourse: courseId, status: 'pending' });
+  } else {
+    user.googleId = payload.sub;
+    if (user.role !== 'admin' && user.status === 'pending' && courseId) {
+      if (!await Course.findById(courseId)) return res.status(400).json({message:'Invalid course'});
+      user.selectedCourse = courseId;
+    }
+    await user.save();
+  }
+  const isAdmin = user.email === (process.env.ADMIN_EMAIL || '').toLowerCase();
+  if (isAdmin) { user.role = 'admin'; user.status = 'approved'; await user.save(); }
+  if (user.status === 'approved') {
+    // Single active device/session: login on a new device replaces the old session.
+    const sessionToken = jwt.sign({ uid: user._id.toString(), deviceId }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    await Session.findOneAndUpdate({ userId: user._id }, { userId: user._id, deviceId, tokenHash: hash(sessionToken), expiresAt: new Date(Date.now()+7*24*60*60*1000) }, { upsert: true });
+    res.cookie('session', sessionToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: 7*24*60*60*1000 });
+  }
+  res.json({ user: { id: user._id, name: user.name, email: user.email, role: user.role, status: user.status, courseId: user.selectedCourse }, loggedIn: user.status === 'approved' });
+});
+router.get('/me', requireAuth, (req,res) => res.json({ user: { id:req.user._id, name:req.user.name, email:req.user.email, role:req.user.role, status:req.user.status, courseId:req.user.selectedCourse } }));
+router.post('/logout', requireAuth, async (req,res) => { await Session.deleteOne({ userId:req.user._id }); res.clearCookie('session'); res.json({ok:true}); });
+router.post('/device-reset-request', requireAuth, async(req,res)=>res.status(202).json({message:'Request submitted. Contact admin for device reset.'}));
+export default router;

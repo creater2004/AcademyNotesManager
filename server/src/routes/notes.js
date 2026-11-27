@@ -1,0 +1,43 @@
+import { Router } from 'express';
+import path from 'node:path';
+import fs from 'node:fs';
+import Note from '../models/Note.js';
+import { requireAuth, requireApproved } from '../middleware/auth.js';
+
+const router = Router();
+const uploadDir = path.resolve(process.env.UPLOAD_DIR || 'private_uploads');
+router.use(requireAuth, requireApproved);
+
+async function findAuthorizedNote(req,res) {
+  const note = await Note.findById(req.params.id);
+  if (!note || !note.isPublished) { res.status(404).json({message:'Note unavailable'}); return null; }
+  if (req.user.role !== 'admin' && String(note.courseId) !== String(req.user.selectedCourse)) {
+    res.status(403).json({message:'Course access denied'}); return null;
+  }
+  const filepath = path.join(uploadDir,note.storageName);
+  if (!fs.existsSync(filepath)) { res.status(404).json({message:'File unavailable'}); return null; }
+  return {note,filepath};
+}
+router.get('/', async (req,res) => {
+  if (req.user.role === 'admin') return res.json(await Note.find({isPublished:true}).populate('courseId','courseName'));
+  if (!req.user.selectedCourse) return res.json([]);
+  res.json(await Note.find({ courseId:req.user.selectedCourse, isPublished:true }).select('title createdAt'));
+});
+// Return document bytes only after every authorization check. Client renders page-by-page in PDF.js.
+// This still cannot prevent screenshots or copying from a capable user.
+router.get('/:id/content', async (req,res) => {
+  const result=await findAuthorizedNote(req,res); if(!result) return;
+  res.setHeader('Content-Type','application/pdf');
+  res.setHeader('Content-Disposition','inline');
+  res.setHeader('Cache-Control','no-store, private, max-age=0');
+  res.setHeader('Pragma','no-cache');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+  res.sendFile(result.filepath);
+});
+router.get('/:id/watermark', async (req,res) => {
+  const result=await findAuthorizedNote(req,res); if(!result) return;
+  res.setHeader('Cache-Control','no-store');
+  res.json({name:req.user.name,email:req.user.email,studentId:String(req.user._id),noteTitle:result.note.title,stamp:new Date().toISOString()});
+});
+export default router;

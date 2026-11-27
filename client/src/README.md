@@ -1,0 +1,1 @@
+Starter components are intentionally small; extend the viewer with PDF.js page rendering and watermark overlays for production use. Current PDF response opens browser PDF viewer and is not screenshot-proof.
