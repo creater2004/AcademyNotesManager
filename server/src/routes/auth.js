@@ -19,20 +19,41 @@ router.post('/google', asyncHandler(async (req, res) => {
   const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID });
   const payload = ticket.getPayload();
   if (!payload?.email || !payload.email_verified) return res.status(401).json({ message: 'Google email not verified' });
-  let user = await User.findOne({ email: payload.email.toLowerCase() });
+  const email = payload.email.toLowerCase();
+  const isAdmin = email === (process.env.ADMIN_EMAIL || '').toLowerCase();
+  let user = await User.findOne({ email });
   if (!user) {
-    if (!courseId || !await Course.findById(courseId)) return res.status(400).json({ message: 'Select a valid course' });
-    user = await User.create({ name: payload.name || payload.email, email: payload.email.toLowerCase(), googleId: payload.sub, selectedCourse: courseId, status: 'pending' });
+    let selectedCourse;
+    if (!isAdmin) {
+      if (!courseId || !await Course.findById(courseId)) return res.status(400).json({ message: 'Select a valid course' });
+      selectedCourse = courseId;
+    }
+    user = await User.create({
+      name: payload.name || payload.email,
+      email,
+      googleId: payload.sub,
+      role: isAdmin ? 'admin' : 'student',
+      status: isAdmin ? 'approved' : 'pending',
+      ...(selectedCourse && { selectedCourse }),
+    });
   } else {
     user.googleId = payload.sub;
-    if (user.role !== 'admin' && user.status === 'pending' && courseId) {
-      if (!await Course.findById(courseId)) return res.status(400).json({message:'Invalid course'});
-      user.selectedCourse = courseId;
+    if (!isAdmin && user.role !== 'admin' && user.status === 'pending') {
+      if (!courseId && !user.selectedCourse) {
+        return res.status(400).json({ message: 'Select a valid course' });
+      }
+      if (courseId) {
+        if (!await Course.findById(courseId)) return res.status(400).json({message:'Invalid course'});
+        user.selectedCourse = courseId;
+      }
     }
     await user.save();
   }
-  const isAdmin = user.email === (process.env.ADMIN_EMAIL || '').toLowerCase();
-  if (isAdmin) { user.role = 'admin'; user.status = 'approved'; await user.save(); }
+  if (isAdmin && (user.role !== 'admin' || user.status !== 'approved')) {
+    user.role = 'admin';
+    user.status = 'approved';
+    await user.save();
+  }
   if (user.status === 'approved') {
     // Single active device/session: login on a new device replaces the old session.
     const sessionToken = jwt.sign({ uid: user._id.toString(), deviceId }, process.env.JWT_SECRET, { expiresIn: '7d' });

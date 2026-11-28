@@ -10,9 +10,16 @@ import courseRoutes from './routes/courses.js';
 import announcementRoutes from './routes/announcements.js';
 
 const app = express();
-const configuredClientOrigin = (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN)?.trim();
+const configuredOriginName = process.env.CLIENT_URL?.trim()
+  ? 'CLIENT_URL'
+  : process.env.CLIENT_ORIGIN?.trim()
+    ? 'CLIENT_ORIGIN'
+    : null;
+const configuredClientOrigin = configuredOriginName
+  ? process.env[configuredOriginName].trim()
+  : null;
 if (process.env.NODE_ENV === 'production' && !configuredClientOrigin) {
-  throw new Error('CLIENT_URL (or the existing CLIENT_ORIGIN) is required in production');
+  throw new Error('Set CLIENT_URL (or a production frontend origin in CLIENT_ORIGIN) on the backend service');
 }
 
 function normalizeOrigin(value) {
@@ -24,14 +31,26 @@ function normalizeOrigin(value) {
   return url.origin;
 }
 
+const configuredOrigin = configuredClientOrigin
+  ? normalizeOrigin(configuredClientOrigin)
+  : null;
+if (
+  process.env.NODE_ENV === 'production' &&
+  configuredOrigin &&
+  ['localhost', '127.0.0.1', '::1'].includes(new URL(configuredOrigin).hostname)
+) {
+  throw new Error('Production CORS origin cannot be localhost; set the frontend URL on the backend service');
+}
+
 const allowedOrigins = [...new Set([
-  ...(configuredClientOrigin ? [normalizeOrigin(configuredClientOrigin)] : []),
+  ...(configuredOrigin ? [configuredOrigin] : []),
   ...(process.env.NODE_ENV === 'production'
     ? []
     : ['http://localhost:5173', 'http://127.0.0.1:5173']),
 ])];
 
-console.info(`[CORS] Configured frontend origin: ${configuredClientOrigin || '(not set)'}`);
+console.info(`[CORS] Configured origin variable: ${configuredOriginName || '(not set)'}`);
+console.info(`[CORS] Configured frontend origin: ${configuredOrigin || '(not set)'}`);
 console.info(`[CORS] Allowed origins: ${allowedOrigins.join(', ') || '(none)'}`);
 
 const corsOptions = {
@@ -40,6 +59,7 @@ const corsOptions = {
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
+    console.warn(`[CORS] Rejected Origin: ${origin}; allowed: ${allowedOrigins.join(', ') || '(none)'}`);
     const error = new Error(`Origin not allowed by CORS: ${origin}`);
     error.status = 403;
     error.code = 'CORS_ORIGIN_REJECTED';

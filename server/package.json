@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "seed-admin": "node src/scripts/seedAdmin.js"
+    "seed-admin": "node src/scripts/seedAdmin.js",
+    "seed-courses": "node src/scripts/seedCourses.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

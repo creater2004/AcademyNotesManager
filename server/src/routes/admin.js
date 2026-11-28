@@ -109,9 +109,15 @@ router.patch('/students/:id/course', asyncHandler(async(req,res)=>{
   res.json(user);
 }));
 router.post('/courses', asyncHandler(async (req,res) => {
-  const { courseName, description } = req.body;
-  if (!courseName?.trim()) return res.status(400).json({message:'Course name required'});
-  res.status(201).json(await Course.create({courseName:courseName.trim(),description}));
+  const courseName = typeof req.body?.courseName === 'string' ? req.body.courseName.trim() : '';
+  const { description } = req.body || {};
+  if (!courseName) return res.status(400).json({message:'Course name required'});
+  try {
+    res.status(201).json(await Course.create({courseName,description}));
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({message:'Course name already exists'});
+    throw error;
+  }
 }));
 router.patch('/courses/:id', asyncHandler(async(req,res)=>{
   const {courseName,description}=req.body;

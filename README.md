@@ -34,3 +34,9 @@ Vite embeds `VITE_*` values into the frontend build, so redeploy after changing 
 The backend exposes `GET /api/health`. MongoDB must be reachable from the Render service through the Atlas network access configuration. If using a Render disk for PDFs, mount it and set `UPLOAD_DIR` before starting the service; the default service filesystem is not persistent across redeploys.
 
 For local development, set `CLIENT_URL` (or `CLIENT_ORIGIN`) to `http://localhost:5173`, and run the frontend and backend from their respective directories with `npm run dev`.
+
+### Initial course catalog
+
+The initial catalog includes **Digital Marketing** and **Performance Marketing**. After deployment, run `npm run seed-courses` from the backend service environment (with its production `MONGO_URI`) to create or activate these courses. This command is safe to rerun and does not replace existing course descriptions.
+
+Students must select an active course when they first sign in. The account identified by `ADMIN_EMAIL` can sign in without selecting a course.
