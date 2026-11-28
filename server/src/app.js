@@ -31,10 +31,12 @@ const allowedOrigins = [...new Set([
     : ['http://localhost:5173', 'http://127.0.0.1:5173']),
 ])];
 
-console.info(`[CORS] Allowed origins: ${allowedOrigins.join(', ')}`);
+console.info(`[CORS] Configured frontend origin: ${configuredClientOrigin || '(not set)'}`);
+console.info(`[CORS] Allowed origins: ${allowedOrigins.join(', ') || '(none)'}`);
 
 const corsOptions = {
   origin: (origin, callback) => {
+    console.info(`[CORS] Incoming Origin: ${origin || '(none)'}`);
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
