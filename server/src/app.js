@@ -10,29 +10,46 @@ import courseRoutes from './routes/courses.js';
 import announcementRoutes from './routes/announcements.js';
 
 const app = express();
-const clientOrigin = (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN)?.trim();
-if (process.env.NODE_ENV === 'production' && !clientOrigin) {
+const configuredClientOrigin = (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN)?.trim();
+if (process.env.NODE_ENV === 'production' && !configuredClientOrigin) {
   throw new Error('CLIENT_URL (or the existing CLIENT_ORIGIN) is required in production');
 }
-const allowedOrigins = [
-  clientOrigin?.replace(/\/+$/, ''),
+
+function normalizeOrigin(value) {
+  const url = new URL(value);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+      url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('CLIENT_URL must contain only the frontend origin, without a path');
+  }
+  return url.origin;
+}
+
+const allowedOrigins = [...new Set([
+  ...(configuredClientOrigin ? [normalizeOrigin(configuredClientOrigin)] : []),
   ...(process.env.NODE_ENV === 'production'
     ? []
     : ['http://localhost:5173', 'http://127.0.0.1:5173']),
-].filter(Boolean);
+])];
 
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({
+console.info(`[CORS] Allowed origins: ${allowedOrigins.join(', ')}`);
+
+const corsOptions = {
   origin: (origin, callback) => {
-    if (origin && allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
+    if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
-    return callback(null, false);
+    const error = new Error(`Origin not allowed by CORS: ${origin}`);
+    error.status = 403;
+    error.code = 'CORS_ORIGIN_REJECTED';
+    return callback(error);
   },
   methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true,
-}));
+};
+
+app.use(cors(corsOptions));
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 300 }));
