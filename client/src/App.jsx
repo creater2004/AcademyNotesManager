@@ -1,13 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
-import axios from "axios";
 import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
+import { api } from "./api.js";
 import SecureViewer from "./components/SecureViewer.jsx";
-
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000",
-  withCredentials: true,
-});
 
 function getSavedTheme() {
   const savedTheme =
@@ -169,17 +164,19 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
         </div>
         <h2>Request {user.status}</h2>
         <p>Admin approval ke baad notes access mil jayega.</p>
-        <button onClick={async () => {
-          await api.post("/api/auth/logout");
-          setUser(null);
-        }}>
+        {msg && <p className="error">{msg}</p>}
+        <button onClick={logout}>
           Logout
         </button>
       </main>
     );
   async function logout() {
-    await api.post("/api/auth/logout");
-    setUser(null);
+    try {
+      await api.post("/api/auth/logout");
+      setUser(null);
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to log out");
+    }
   }
   async function refreshStudents() {
     const response = await api.get("/api/admin/students");
@@ -222,12 +219,16 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     fd.append("title", title);
     fd.append("courseId", courseId);
     fd.append("pdf", pdf);
-    await api.post("/api/admin/notes", fd);
-    setTitle("");
-    setPdf(null);
-    form.reset();
-    setMsg("Notes uploaded");
-    await load();
+    try {
+      await api.post("/api/admin/notes", fd);
+      setTitle("");
+      setPdf(null);
+      form.reset();
+      setMsg("Notes uploaded");
+      await load();
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to upload notes");
+    }
   }
   async function saveNote(e) {
     e.preventDefault();
@@ -235,15 +236,23 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     fd.append("title", editNote.title);
     fd.append("courseId", editNote.courseId);
     if (editNote.pdf) fd.append("pdf", editNote.pdf);
-    await api.patch(`/api/admin/notes/${editNote._id}`, fd);
-    setEditNote(null);
-    setMsg("Note updated");
-    await load();
+    try {
+      await api.patch(`/api/admin/notes/${editNote._id}`, fd);
+      setEditNote(null);
+      setMsg("Note updated");
+      await load();
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to update note");
+    }
   }
   async function removeNote(n) {
     if (!confirm(`Delete note: ${n.title}?`)) return;
-    await api.delete(`/api/admin/notes/${n._id}`);
-    await load();
+    try {
+      await api.delete(`/api/admin/notes/${n._id}`);
+      await load();
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to delete note");
+    }
   }
   async function removeCourse(c) {
     if (
@@ -262,13 +271,17 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
   }
   async function saveCourse(e) {
     e.preventDefault();
-    await api.patch(`/api/admin/courses/${editCourse._id}`, {
-      courseName: editCourse.courseName,
-      description: editCourse.description,
-    });
-    setEditCourse(null);
-    await loadAdminData();
-    setMsg("Course updated");
+    try {
+      await api.patch(`/api/admin/courses/${editCourse._id}`, {
+        courseName: editCourse.courseName,
+        description: editCourse.description,
+      });
+      setEditCourse(null);
+      await loadAdminData();
+      setMsg("Course updated");
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to update course");
+    }
   }
   function resetAnnouncementForm() {
     setEditAnnouncement(null);

@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import axios from 'axios';
+import { api } from '../api.js';
 import './SecureViewer.css';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc=workerSrc;
-const api=axios.create({baseURL:import.meta.env.VITE_API_URL||'http://localhost:5000',withCredentials:true});
 
 export default function SecureViewer({note,onClose,theme='light',onToggleTheme}) {
  const canvasRef=useRef(null), containerRef=useRef(null);
