@@ -101,6 +101,15 @@ router.patch('/students/:id/status', asyncHandler(async (req,res) => {
   if (status !== 'approved') await Session.deleteOne({userId:user._id});
   res.json(user);
 }));
+router.delete('/students/:id', asyncHandler(async (req,res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(404).json({message:'Student not found'});
+  }
+  const student = await User.findOneAndDelete({ _id: req.params.id, role: 'student' });
+  if (!student) return res.status(404).json({message:'Student not found'});
+  await Session.deleteOne({ userId: student._id });
+  res.json({ok:true});
+}));
 router.patch('/students/:id/course', asyncHandler(async(req,res)=>{
   const course=await Course.findById(req.body.courseId);
   if(!course)return res.status(400).json({message:'Invalid course'});

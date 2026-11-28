@@ -162,11 +162,21 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           <Brand />
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         </div>
-        <h2>Request {user.status}</h2>
-        <p>Admin approval ke baad notes access mil jayega.</p>
+        <h2>
+          {user.status === "pending"
+            ? "Access request pending"
+            : `Request ${user.status}`}
+        </h2>
+        <p>
+          {user.status === "pending"
+            ? "Your access request has been submitted. Please wait for an administrator to approve your account."
+            : user.status === "blocked"
+              ? "Your account has been blocked. Please contact the administrator if you believe this is a mistake."
+              : "Your access request was not approved. Please contact the administrator for more information."}
+        </p>
         {msg && <p className="error">{msg}</p>}
-        <button onClick={logout}>
-          Logout
+        <button type="button" onClick={() => setUser(null)}>
+          Back to homepage
         </button>
       </main>
     );
@@ -189,6 +199,18 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
       setMsg(`Student ${status}`);
     } catch (e) {
       setMsg(e.response?.data?.message || "Unable to update student status");
+    }
+  }
+  async function deleteStudent(student) {
+    if (!confirm(`Delete the student account for ${student.name}? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      await api.delete(`/api/admin/students/${student._id}`);
+      await refreshStudents();
+      setMsg(`Student ${student.name} deleted`);
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to delete student");
     }
   }
   async function assignCourse(id, courseId) {
@@ -422,6 +444,12 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                       Block
                     </button>
                   )}
+                  <button
+                    className="danger"
+                    onClick={() => deleteStudent(student)}
+                  >
+                    Delete
+                  </button>
                 </div>
               </td>
             </tr>
