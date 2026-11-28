@@ -1,1 +1,36 @@
-# AcedemyNotesManager
+# AcademyNotesManager
+
+## Render deployment
+
+Create two Render services from this repository:
+
+### Frontend (Static Site)
+
+- Root directory: `client`
+- Build command: `npm run build`
+- Publish directory: `dist`
+- Add a rewrite rule: source `/*`, destination `/index.html`, action `Rewrite`.
+- Set these environment variables before building:
+  - `VITE_API_URL`: backend service origin, for example `https://academy-notes-api.onrender.com` (do not include `/api`).
+  - `VITE_GOOGLE_CLIENT_ID`: Google OAuth Web client ID. Add the frontend's Render URL to its authorized JavaScript origins.
+
+Vite embeds `VITE_*` values into the frontend build, so redeploy after changing them. Do not put database credentials or JWT secrets in frontend variables.
+
+### Backend (Web Service)
+
+- Root directory: `server`
+- Build command: `npm install`
+- Start command: `npm start`
+- Set:
+  - `MONGO_URI`: MongoDB Atlas connection string.
+  - `JWT_SECRET`: a strong, private signing secret.
+  - `GOOGLE_CLIENT_ID`: same Google OAuth Web client ID used by the frontend.
+  - `ADMIN_EMAIL`: email address that should receive the admin role.
+  - `CLIENT_URL`: exact frontend origin, such as `https://academy-notes-portal.onrender.com` (no trailing slash). The existing `CLIENT_ORIGIN` name remains supported for compatibility.
+  - `NODE_ENV`: `production`.
+  - `UPLOAD_DIR`: optional path for uploaded PDFs. For persistent uploads, attach a Render disk and set this to its mount path, for example `/var/data/private_uploads`.
+  - `PORT`: Render supplies this automatically; the application defaults to `5000` for local development.
+
+The backend exposes `GET /api/health`. MongoDB must be reachable from the Render service through the Atlas network access configuration. If using a Render disk for PDFs, mount it and set `UPLOAD_DIR` before starting the service; the default service filesystem is not persistent across redeploys.
+
+For local development, set `CLIENT_URL` (or `CLIENT_ORIGIN`) to `http://localhost:5173`, and run the frontend and backend from their respective directories with `npm run dev`.

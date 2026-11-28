@@ -3,6 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import Note from '../models/Note.js';
 import { requireAuth, requireApproved } from '../middleware/auth.js';
+import asyncHandler from '../middleware/asyncHandler.js';
 
 const router = Router();
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || 'private_uploads');
@@ -18,14 +19,14 @@ async function findAuthorizedNote(req,res) {
   if (!fs.existsSync(filepath)) { res.status(404).json({message:'File unavailable'}); return null; }
   return {note,filepath};
 }
-router.get('/', async (req,res) => {
+router.get('/', asyncHandler(async (req,res) => {
   if (req.user.role === 'admin') return res.json(await Note.find({isPublished:true}).populate('courseId','courseName'));
   if (!req.user.selectedCourse) return res.json([]);
   res.json(await Note.find({ courseId:req.user.selectedCourse, isPublished:true }).select('title createdAt'));
-});
+}));
 // Return document bytes only after every authorization check. Client renders page-by-page in PDF.js.
 // This still cannot prevent screenshots or copying from a capable user.
-router.get('/:id/content', async (req,res) => {
+router.get('/:id/content', asyncHandler(async (req,res) => {
   const result=await findAuthorizedNote(req,res); if(!result) return;
   res.setHeader('Content-Type','application/pdf');
   res.setHeader('Content-Disposition','inline');
@@ -34,10 +35,10 @@ router.get('/:id/content', async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
   res.sendFile(result.filepath);
-});
-router.get('/:id/watermark', async (req,res) => {
+}));
+router.get('/:id/watermark', asyncHandler(async (req,res) => {
   const result=await findAuthorizedNote(req,res); if(!result) return;
   res.setHeader('Cache-Control','no-store');
   res.json({name:req.user.name,email:req.user.email,studentId:String(req.user._id),noteTitle:result.note.title,stamp:new Date().toISOString()});
-});
+}));
 export default router;

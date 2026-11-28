@@ -14,7 +14,12 @@ export async function requireAuth(req, res, next) {
     req.user = user; req.deviceId = payload.deviceId;
     session.lastActive = new Date(); await session.save();
     next();
-  } catch { return res.status(401).json({ message: 'Invalid session' }); }
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res.status(401).json({ message: 'Invalid session' });
+    }
+    return next(error);
+  }
 }
 export function requireApproved(req, res, next) {
   if (req.user.role === 'admin') return next();

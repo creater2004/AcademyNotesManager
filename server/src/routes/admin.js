@@ -10,6 +10,7 @@ import Note from '../models/Note.js';
 import Session from '../models/Session.js';
 import Announcement from '../models/Announcement.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
+import asyncHandler from '../middleware/asyncHandler.js';
 
 const router = Router();
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || 'private_uploads');
@@ -20,9 +21,9 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage, limits:{ fileSize: 25*1024*1024 }, fileFilter: (_,f,cb) => cb(null, f.mimetype === 'application/pdf' && path.extname(f.originalname).toLowerCase()==='.pdf') });
 router.use(requireAuth, requireAdmin);
-router.get('/students', async (_,res) => res.json(await User.find({ role:'student' }).populate('selectedCourse','courseName').sort({createdAt:-1})));
-router.get('/announcements', async (_,res) => res.json(await Announcement.find().populate('courseId','courseName').sort({createdAt:-1})));
-router.post('/announcements', async (req,res) => {
+router.get('/students', asyncHandler(async (_,res) => res.json(await User.find({ role:'student' }).populate('selectedCourse','courseName').sort({createdAt:-1}))));
+router.get('/announcements', asyncHandler(async (_,res) => res.json(await Announcement.find().populate('courseId','courseName').sort({createdAt:-1}))));
+router.post('/announcements', asyncHandler(async (req,res) => {
   const { title, message, courseId = null, isVisible = true, isHighlighted = false } = req.body;
   if (typeof title !== 'string' || !title.trim() || title.trim().length > 120) {
     return res.status(400).json({message:'Title is required (max 120 characters)'});
@@ -48,8 +49,8 @@ router.post('/announcements', async (req,res) => {
     createdBy: req.user._id
   });
   res.status(201).json(await announcement.populate('courseId','courseName'));
-});
-router.patch('/announcements/:id', async (req,res) => {
+}));
+router.patch('/announcements/:id', asyncHandler(async (req,res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({message:'Announcement not found'});
   const announcement = await Announcement.findById(req.params.id);
   if (!announcement) return res.status(404).json({message:'Announcement not found'});
@@ -85,67 +86,67 @@ router.patch('/announcements/:id', async (req,res) => {
   }
   await announcement.save();
   res.json(await announcement.populate('courseId','courseName'));
-});
-router.delete('/announcements/:id', async (req,res) => {
+}));
+router.delete('/announcements/:id', asyncHandler(async (req,res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({message:'Announcement not found'});
   const announcement = await Announcement.findByIdAndDelete(req.params.id);
   if (!announcement) return res.status(404).json({message:'Announcement not found'});
   res.json({ok:true});
-});
-router.patch('/students/:id/status', async (req,res) => {
+}));
+router.patch('/students/:id/status', asyncHandler(async (req,res) => {
   const { status } = req.body;
   if (!['approved','rejected','blocked','pending'].includes(status)) return res.status(400).json({message:'Invalid status'});
   const user = await User.findByIdAndUpdate(req.params.id,{status},{new:true});
   if (!user) return res.status(404).json({message:'Student not found'});
   if (status !== 'approved') await Session.deleteOne({userId:user._id});
   res.json(user);
-});
-router.patch('/students/:id/course', async(req,res)=>{
+}));
+router.patch('/students/:id/course', asyncHandler(async(req,res)=>{
   const course=await Course.findById(req.body.courseId);
   if(!course)return res.status(400).json({message:'Invalid course'});
   const user=await User.findByIdAndUpdate(req.params.id,{selectedCourse:course._id},{new:true});
   if(!user)return res.status(404).json({message:'Student not found'});
   res.json(user);
-});
-router.post('/courses', async (req,res) => {
+}));
+router.post('/courses', asyncHandler(async (req,res) => {
   const { courseName, description } = req.body;
   if (!courseName?.trim()) return res.status(400).json({message:'Course name required'});
   res.status(201).json(await Course.create({courseName:courseName.trim(),description}));
-});
-router.patch('/courses/:id', async(req,res)=>{
+}));
+router.patch('/courses/:id', asyncHandler(async(req,res)=>{
   const {courseName,description}=req.body;
   if(!courseName?.trim())return res.status(400).json({message:'Course name required'});
   try { const c=await Course.findByIdAndUpdate(req.params.id,{courseName:courseName.trim(),description},{new:true}); if(!c)return res.status(404).json({message:'Course not found'});res.json(c); }
   catch(e){if(e.code===11000)return res.status(409).json({message:'Course name already exists'});throw e;}
-});
-router.delete('/courses/:id',async(req,res)=>{
+}));
+router.delete('/courses/:id',asyncHandler(async(req,res)=>{
   const course=await Course.findById(req.params.id);if(!course)return res.status(404).json({message:'Course not found'});
   const [students,notes]=await Promise.all([User.countDocuments({selectedCourse:course._id}),Note.countDocuments({courseId:course._id})]);
   if(students||notes)return res.status(409).json({message:`Course cannot be deleted: ${students} student(s) and ${notes} note(s) linked. Reassign/remove these first.`});
   await course.deleteOne();res.json({ok:true});
-});
-router.post('/notes', upload.single('pdf'), async (req,res) => {
+}));
+router.post('/notes', upload.single('pdf'), asyncHandler(async (req,res) => {
   if (!req.file) return res.status(400).json({message:'PDF required (max 25MB)'});
   const { title, courseId } = req.body;
   if (!title || !await Course.findById(courseId)) { fs.unlinkSync(req.file.path); return res.status(400).json({message:'Title and valid course required'}); }
   const note = await Note.create({title,courseId,storageName:req.file.filename,originalName:req.file.originalname,uploadedBy:req.user._id});
   res.status(201).json(note);
-});
-router.patch('/notes/:id',upload.single('pdf'),async(req,res)=>{
+}));
+router.patch('/notes/:id',upload.single('pdf'),asyncHandler(async(req,res)=>{
   const note=await Note.findById(req.params.id);if(!note){if(req.file)fs.unlinkSync(req.file.path);return res.status(404).json({message:'Note not found'});}
   const {title,courseId}=req.body;const course=await Course.findById(courseId);
   if(!title?.trim()||!course){if(req.file)fs.unlinkSync(req.file.path);return res.status(400).json({message:'Title and valid course required'});}
   note.title=title.trim();note.courseId=course._id;
   if(req.file){const old=path.join(uploadDir,note.storageName);note.storageName=req.file.filename;note.originalName=req.file.originalname;try{fs.unlinkSync(old)}catch{}}
   await note.save();res.json(note);
-});
-router.delete('/notes/:id', async (req,res) => {
+}));
+router.delete('/notes/:id', asyncHandler(async (req,res) => {
   const note = await Note.findByIdAndDelete(req.params.id);
   if (!note) return res.status(404).json({message:'Note not found'});
   try { fs.unlinkSync(path.join(uploadDir,note.storageName)); } catch {}
   res.json({ok:true});
-});
-router.get('/sessions', async(_,res)=>res.json(await Session.find({expiresAt:{$gt:new Date()}}).populate('userId','name email status').select('userId deviceId lastActive expiresAt')));
-router.delete('/sessions/:userId',async(req,res)=>{await Session.deleteOne({userId:req.params.userId});res.json({ok:true});});
-router.post('/notes/:id/unpublish',async(req,res)=>{const n=await Note.findByIdAndUpdate(req.params.id,{isPublished:false},{new:true});if(!n)return res.status(404).json({message:'Not found'});res.json(n);});
+}));
+router.get('/sessions', asyncHandler(async(_,res)=>res.json(await Session.find({expiresAt:{$gt:new Date()}}).populate('userId','name email status').select('userId deviceId lastActive expiresAt'))));
+router.delete('/sessions/:userId',asyncHandler(async(req,res)=>{await Session.deleteOne({userId:req.params.userId});res.json({ok:true});}));
+router.post('/notes/:id/unpublish',asyncHandler(async(req,res)=>{const n=await Note.findByIdAndUpdate(req.params.id,{isPublished:false},{new:true});if(!n)return res.status(404).json({message:'Not found'});res.json(n);}));
 export default router;
