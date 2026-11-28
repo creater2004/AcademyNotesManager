@@ -61,7 +61,7 @@ router.post('/google', asyncHandler(async (req, res) => {
     await user.save();
   }
   if (user.status === 'approved') {
-    // Single active device/session: login on a new device replaces the old session.
+    // Replacing the account's session limits it to one active device.
     const sessionToken = jwt.sign({ uid: user._id.toString(), deviceId }, process.env.JWT_SECRET, { expiresIn: '7d' });
     await Session.findOneAndUpdate({ userId: user._id }, { userId: user._id, deviceId, tokenHash: hash(sessionToken), expiresAt: new Date(Date.now()+7*24*60*60*1000) }, { upsert: true });
     res.cookie('session', sessionToken, { ...sessionCookieOptions, maxAge: 7*24*60*60*1000 });

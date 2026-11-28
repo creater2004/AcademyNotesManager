@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import app from './app.js';
+import Session from './models/Session.js';
 
 async function startServer() {
   const port = Number(process.env.PORT) || 5000;
@@ -8,6 +9,52 @@ async function startServer() {
   if (!mongoUri) throw new Error('MONGO_URI is required');
 
   await mongoose.connect(mongoUri);
+  const collectionName = Session.collection.collectionName;
+  const collectionExists = await mongoose.connection.db
+    .listCollections({ name: collectionName }, { nameOnly: true })
+    .hasNext();
+  if (!collectionExists) await Session.createCollection();
+
+  const indexes = await Session.collection.indexes();
+  for (const index of indexes) {
+    const keys = Object.keys(index.key);
+    if (
+      index.name !== '_id_' &&
+      index.key.userId === 1 &&
+      (keys.length === 1 ||
+        (keys.length === 2 && index.key.deviceId === 1))
+    ) {
+      await Session.collection.dropIndex(index.name);
+    }
+  }
+  const duplicateGroups = await Session.collection
+    .aggregate([
+      { $sort: { updatedAt: -1, createdAt: -1, _id: -1 } },
+      { $group: { _id: '$userId', sessionIds: { $push: '$_id' } } },
+      { $match: { $expr: { $gt: [{ $size: '$sessionIds' }, 1] } } },
+      {
+        $project: {
+          _id: 0,
+          duplicateIds: {
+            $slice: [
+              '$sessionIds',
+              1,
+              { $subtract: [{ $size: '$sessionIds' }, 1] },
+            ],
+          },
+        },
+      },
+    ])
+    .toArray();
+  const duplicateIds = duplicateGroups.flatMap((group) => group.duplicateIds);
+  if (duplicateIds.length) {
+    await Session.collection.deleteMany({ _id: { $in: duplicateIds } });
+  }
+  await Session.collection.createIndex(
+    { userId: 1 },
+    { unique: true, name: 'userId_1' },
+  );
+  await Session.init();
   console.log('MongoDB connected');
   mongoose.connection.on('error', (error) => {
     console.error('MongoDB connection error:', error);

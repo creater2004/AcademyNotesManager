@@ -735,6 +735,19 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
             <button onClick={logout}>Logout</button>
           </div>
         </header>
+        {msg && (
+          <div className="admin-message" role="status">
+            {msg}
+            <button
+              type="button"
+              className="message-dismiss"
+              onClick={() => setMsg("")}
+              aria-label="Dismiss message"
+            >
+              ×
+            </button>
+          </div>
+        )}
         {announcements.length > 0 && (
           <section className="card">
             <div className="section-heading">
@@ -760,6 +773,13 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                 </article>
               ))}
             </div>
+          </section>
+        )}
+        {announcements.length === 0 && !msg && (
+          <section className="card">
+            <p className="empty-row">
+              No announcements are currently available for your course.
+            </p>
           </section>
         )}
         <section className="card">

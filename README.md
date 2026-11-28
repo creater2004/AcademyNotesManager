@@ -40,3 +40,5 @@ For local development, set `CLIENT_URL` (or `CLIENT_ORIGIN`) to `http://localhos
 The initial catalog includes **Digital Marketing** and **Performance Marketing**. After deployment, run `npm run seed-courses` from the backend service environment (with its production `MONGO_URI`) to create or activate these courses. This command is safe to rerun and does not replace existing course descriptions.
 
 Students must select an active course when they first sign in. The account identified by `ADMIN_EMAIL` can sign in without selecting a course.
+
+Each student account has one active browser/device session. Signing in on another device replaces the previous session. Announcements are stored in the shared MongoDB database and are shown to approved students when they sign in, based on the announcement's course audience.

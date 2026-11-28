@@ -98,7 +98,7 @@ router.patch('/students/:id/status', asyncHandler(async (req,res) => {
   if (!['approved','rejected','blocked','pending'].includes(status)) return res.status(400).json({message:'Invalid status'});
   const user = await User.findByIdAndUpdate(req.params.id,{status},{new:true});
   if (!user) return res.status(404).json({message:'Student not found'});
-  if (status !== 'approved') await Session.deleteOne({userId:user._id});
+  if (status !== 'approved') await Session.deleteMany({userId:user._id});
   res.json(user);
 }));
 router.delete('/students/:id', asyncHandler(async (req,res) => {
@@ -107,7 +107,7 @@ router.delete('/students/:id', asyncHandler(async (req,res) => {
   }
   const student = await User.findOneAndDelete({ _id: req.params.id, role: 'student' });
   if (!student) return res.status(404).json({message:'Student not found'});
-  await Session.deleteOne({ userId: student._id });
+  await Session.deleteMany({ userId: student._id });
   res.json({ok:true});
 }));
 router.patch('/students/:id/course', asyncHandler(async(req,res)=>{
@@ -162,6 +162,6 @@ router.delete('/notes/:id', asyncHandler(async (req,res) => {
   res.json({ok:true});
 }));
 router.get('/sessions', asyncHandler(async(_,res)=>res.json(await Session.find({expiresAt:{$gt:new Date()}}).populate('userId','name email status').select('userId deviceId lastActive expiresAt'))));
-router.delete('/sessions/:userId',asyncHandler(async(req,res)=>{await Session.deleteOne({userId:req.params.userId});res.json({ok:true});}));
+router.delete('/sessions/:userId',asyncHandler(async(req,res)=>{await Session.deleteMany({userId:req.params.userId});res.json({ok:true});}));
 router.post('/notes/:id/unpublish',asyncHandler(async(req,res)=>{const n=await Note.findByIdAndUpdate(req.params.id,{isPublished:false},{new:true});if(!n)return res.status(404).json({message:'Not found'});res.json(n);}));
 export default router;
