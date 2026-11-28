@@ -12,6 +12,12 @@ const router = Router();
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const hash = s => crypto.createHash('sha256').update(s).digest('hex');
 const validDeviceId = s => typeof s === 'string' && /^[a-zA-Z0-9-]{16,80}$/.test(s);
+export const sessionCookieOptions = Object.freeze({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  path: '/',
+});
 
 router.post('/google', asyncHandler(async (req, res) => {
   const { credential, courseId, deviceId } = req.body || {};
@@ -58,11 +64,11 @@ router.post('/google', asyncHandler(async (req, res) => {
     // Single active device/session: login on a new device replaces the old session.
     const sessionToken = jwt.sign({ uid: user._id.toString(), deviceId }, process.env.JWT_SECRET, { expiresIn: '7d' });
     await Session.findOneAndUpdate({ userId: user._id }, { userId: user._id, deviceId, tokenHash: hash(sessionToken), expiresAt: new Date(Date.now()+7*24*60*60*1000) }, { upsert: true });
-    res.cookie('session', sessionToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: 7*24*60*60*1000 });
+    res.cookie('session', sessionToken, { ...sessionCookieOptions, maxAge: 7*24*60*60*1000 });
   }
   res.json({ user: { id: user._id, name: user.name, email: user.email, role: user.role, status: user.status, courseId: user.selectedCourse }, loggedIn: user.status === 'approved' });
 }));
 router.get('/me', requireAuth, (req,res) => res.json({ user: { id:req.user._id, name:req.user.name, email:req.user.email, role:req.user.role, status:req.user.status, courseId:req.user.selectedCourse } }));
-router.post('/logout', requireAuth, asyncHandler(async (req,res) => { await Session.deleteOne({ userId:req.user._id }); res.clearCookie('session'); res.json({ok:true}); }));
+router.post('/logout', requireAuth, asyncHandler(async (req,res) => { await Session.deleteOne({ userId:req.user._id }); res.clearCookie('session', sessionCookieOptions); res.json({ok:true}); }));
 router.post('/device-reset-request', requireAuth, asyncHandler(async(req,res)=>res.status(202).json({message:'Request submitted. Contact admin for device reset.'})));
 export default router;
