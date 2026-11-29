@@ -252,7 +252,7 @@ form {
   font-weight: 800;
   text-align: center;
   pointer-events: none;
-  opacity: 0.15;
+  opacity: 0.1;
   transform: rotate(-25deg);
 }
 

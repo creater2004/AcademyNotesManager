@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
 import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import { api } from "./api.js";
-import SecureViewer from "./components/SecureViewer.jsx";
+
+const SecureViewer = lazy(() => import("./components/SecureViewer.jsx"));
 
 function getSavedTheme() {
   const savedTheme =
@@ -808,12 +809,14 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           )}
         </section>
         {activeNote && (
-          <SecureViewer
-            note={activeNote}
-            onClose={() => setActiveNote(null)}
-            theme={theme}
-            onToggleTheme={onToggleTheme}
-          />
+          <Suspense fallback={<p role="status">Loading document viewer…</p>}>
+            <SecureViewer
+              note={activeNote}
+              onClose={() => setActiveNote(null)}
+              theme={theme}
+              onToggleTheme={onToggleTheme}
+            />
+          </Suspense>
         )}
       </main>
     );
@@ -1012,6 +1015,9 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                   onChange={(e) => setPdf(e.target.files?.[0] || null)}
                   required
                 />
+                <p className="small">
+                  PDFs are uploaded without compression. For clear scanned notes, use a high-resolution source (150–300 DPI).
+                </p>
                 <button disabled={!pdf}>Upload PDF</button>
               </form>
             </section>
@@ -1049,12 +1055,14 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           </>
         )}
         {activeNote && (
-          <SecureViewer
-            note={activeNote}
-            onClose={() => setActiveNote(null)}
-            theme={theme}
-            onToggleTheme={onToggleTheme}
-          />
+          <Suspense fallback={<p role="status">Loading document viewer…</p>}>
+            <SecureViewer
+              note={activeNote}
+              onClose={() => setActiveNote(null)}
+              theme={theme}
+              onToggleTheme={onToggleTheme}
+            />
+          </Suspense>
         )}
       </div>
     </main>

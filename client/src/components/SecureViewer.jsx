@@ -7,9 +7,10 @@ import './SecureViewer.css';
 pdfjsLib.GlobalWorkerOptions.workerSrc=workerSrc;
 
 export default function SecureViewer({note,onClose,theme='light',onToggleTheme}) {
- const canvasRef=useRef(null), containerRef=useRef(null);
+ const canvasRef=useRef(null), containerRef=useRef(null), stageRef=useRef(null);
  const [watermark,setWatermark]=useState(null), [pageCount,setPageCount]=useState(0), [page,setPage]=useState(1), [busy,setBusy]=useState(true), [hidden,setHidden]=useState(false),[err,setErr]=useState('');
  const [pdf,setPdf]=useState(null);
+ const [stageWidth,setStageWidth]=useState(0);
  useEffect(()=>{
    let cancelled=false,doc=null;
    (async()=>{
@@ -26,17 +27,33 @@ export default function SecureViewer({note,onClose,theme='light',onToggleTheme})
    return ()=>{cancelled=true;doc?.destroy?.();};
  },[note._id]);
  useEffect(()=>{
-   if(!pdf||!canvasRef.current)return;
-   let cancelled=false;
+   const stage=stageRef.current;
+   if(!stage)return;
+   const measure=()=>setStageWidth(stage.clientWidth);
+   measure();
+   window.addEventListener('resize',measure);
+   return()=>window.removeEventListener('resize',measure);
+ },[]);
+ useEffect(()=>{
+   if(!pdf||!canvasRef.current||!stageWidth)return;
+   let cancelled=false,renderTask;
    (async()=>{try{
-     const p=await pdf.getPage(page);const scale=Math.min(1.6,Math.max(0.8,window.innerWidth/900));const viewport=p.getViewport({scale});
+     const p=await pdf.getPage(page);
+     if(cancelled)return;
+     const baseViewport=p.getViewport({scale:1});
+     const scale=Math.min(1.6,(stageWidth-28)/baseViewport.width);
+     const viewport=p.getViewport({scale});
+     const outputScale=Math.min(window.devicePixelRatio||1,2);
      const canvas=canvasRef.current,ctx=canvas.getContext('2d');
-     canvas.width=viewport.width;canvas.height=viewport.height;
-     await p.render({canvasContext:ctx,viewport}).promise;
-     if(!cancelled){canvas.style.display='block';}
-   }catch(e){setErr('Rendering failed');}})();
-   return()=>{cancelled=true;};
- },[pdf,page]);
+     canvas.width=Math.ceil(viewport.width*outputScale);canvas.height=Math.ceil(viewport.height*outputScale);
+     canvas.style.width=`${viewport.width}px`;canvas.style.height=`${viewport.height}px`;
+     canvas.style.visibility='hidden';
+     renderTask=p.render({canvasContext:ctx,viewport,transform:[outputScale,0,0,outputScale,0,0]});
+     await renderTask.promise;
+     if(!cancelled){canvas.style.visibility='visible';}
+   }catch(e){if(!cancelled&&e.name!=='RenderingCancelledException')setErr('Rendering failed');}})();
+   return()=>{cancelled=true;renderTask?.cancel();};
+ },[pdf,page,stageWidth]);
  useEffect(()=>{
    const onVisibility=()=>setHidden(document.visibilityState!=='visible');
    const onKey=(e)=>{if(['PrintScreen','F12'].includes(e.key)||(e.ctrlKey||e.metaKey)&&['s','p','u'].includes(e.key.toLowerCase())){e.preventDefault();setHidden(true);setTimeout(()=>setHidden(false),1200);}};
@@ -47,10 +64,12 @@ export default function SecureViewer({note,onClose,theme='light',onToggleTheme})
  return <div className="sv-modal" ref={containerRef} role="dialog" aria-modal="true">
    <div className="sv-toolbar"><strong>{note.title}</strong><div>{onToggleTheme&&<button className="sv-theme-toggle" onClick={onToggleTheme}>{theme==='dark'?'Light theme':'Dark theme'}</button>}<button disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Prev</button><span>{page} / {pageCount||'—'}</span><button disabled={page>=pageCount} onClick={()=>setPage(p=>p+1)}>Next</button><button className="sv-close" onClick={onClose}>Close</button></div></div>
    {busy&&<p>Loading document…</p>}{err&&<p className="sv-error">{err}</p>}
-   <div className="sv-stage">
+   <div className="sv-stage" ref={stageRef}>
      {hidden&&<div className="sv-blur"><strong>Viewer paused</strong><span>Return to the document window.</span></div>}
-     <canvas ref={canvasRef} className="sv-canvas"/>
-     {watermark&&<div className="sv-watermarks" aria-hidden="true">{Array.from({length:18},(_,i)=><span key={i}>{watermark.name}<br/>{watermark.email}<br/>{watermark.studentId}<br/>{new Date(watermark.stamp).toLocaleString()}</span>)}</div>}
+     <div className="sv-page">
+       <canvas ref={canvasRef} className="sv-canvas"/>
+       {watermark&&<div className="sv-watermarks" aria-hidden="true">{Array.from({length:12},(_,i)=><span key={i}>{watermark.name}<br/>{watermark.email}</span>)}</div>}
+     </div>
    </div>
    <p className="sv-foot">Personalized viewer. Sharing or capturing this content is prohibited. Watermarks may be used to identify leaked copies.</p>
  </div>;
