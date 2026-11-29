@@ -50,7 +50,7 @@ function deviceId() {
   return id;
 }
 
-function Login({ setUser, theme, onToggleTheme }) {
+function Login({ setUser, theme, onToggleTheme, sessionNotice, clearSessionNotice }) {
   const [courses, setCourses] = useState([]);
   const [courseId, setCourseId] = useState("");
   const [message, setMessage] = useState("");
@@ -68,6 +68,7 @@ function Login({ setUser, theme, onToggleTheme }) {
         deviceId: deviceId(),
       });
       setUser(r.data.user);
+      clearSessionNotice();
     } catch (e) {
       setMessage(e.response?.data?.message || "Login failed");
     }
@@ -93,6 +94,7 @@ function Login({ setUser, theme, onToggleTheme }) {
         onSuccess={onSuccess}
         onError={() => setMessage("Google login failed")}
       />
+      {sessionNotice && <p className="error">{sessionNotice}</p>}
       {message && <p className="error">{message}</p>}
       <p className="small">
         Existing approved users can log in without selecting a course.
@@ -1071,6 +1073,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
 function App() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [sessionNotice, setSessionNotice] = useState("");
   const [theme, setTheme] = useState(getSavedTheme);
   useEffect(() => {
     document.body.classList.toggle("app-theme-dark", theme === "dark");
@@ -1079,6 +1082,14 @@ function App() {
   function toggleTheme() {
     setTheme((current) => (current === "dark" ? "light" : "dark"));
   }
+  useEffect(() => {
+    function handleSessionExpired() {
+      setUser(null);
+      setSessionNotice("Your session ended or was replaced by a login on another device. Please sign in again.");
+    }
+    window.addEventListener("academy:session-expired", handleSessionExpired);
+    return () => window.removeEventListener("academy:session-expired", handleSessionExpired);
+  }, []);
   useEffect(() => {
     api
       .get("/api/auth/me")
@@ -1102,6 +1113,8 @@ function App() {
           setUser={setUser}
           theme={theme}
           onToggleTheme={toggleTheme}
+          sessionNotice={sessionNotice}
+          clearSessionNotice={() => setSessionNotice("")}
         />
       )}
     </BrowserRouter>

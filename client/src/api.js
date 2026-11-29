@@ -14,3 +14,20 @@ export const api = axios.create({
   baseURL,
   withCredentials: true,
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const isGoogleLogin = error.config?.url?.includes("/auth/google");
+    const isUnauthenticated = error.response?.data?.message === "Login required";
+    if (
+      error.response?.status === 401 &&
+      !isGoogleLogin &&
+      !isUnauthenticated &&
+      typeof window !== "undefined"
+    ) {
+      window.dispatchEvent(new Event("academy:session-expired"));
+    }
+    return Promise.reject(error);
+  },
+);

@@ -41,4 +41,4 @@ The initial catalog includes **Digital Marketing** and **Performance Marketing**
 
 Students must select an active course when they first sign in. The account identified by `ADMIN_EMAIL` can sign in without selecting a course.
 
-Each student account has one active browser/device session. Signing in on another device replaces the previous session. Announcements are stored in the shared MongoDB database and are shown to approved students when they sign in, based on the announcement's course audience.
+Each Google account has one active browser/device session. Signing in on another device replaces the previous session; the previous browser is signed out on its next API request. Logout invalidates only the session used to log out, so an older browser cannot invalidate a newer login. The session cookie is restored when the same browser reloads and expires after seven days. Announcements are stored in the shared MongoDB database and are shown to approved students when they sign in, based on the announcement's course audience.
