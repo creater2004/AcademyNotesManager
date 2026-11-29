@@ -39,6 +39,6 @@ router.get('/:id/content', asyncHandler(async (req,res) => {
 router.get('/:id/watermark', asyncHandler(async (req,res) => {
   const result=await findAuthorizedNote(req,res); if(!result) return;
   res.setHeader('Cache-Control','no-store');
-  res.json({name:req.user.name,email:req.user.email,studentId:String(req.user._id),noteTitle:result.note.title,stamp:new Date().toISOString()});
+  res.json({name:req.user.name,email:req.user.email});
 }));
 export default router;
