@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
 import path from 'node:path';
-import fs from 'node:fs';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -11,15 +10,10 @@ import Session from '../models/Session.js';
 import Announcement from '../models/Announcement.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import asyncHandler from '../middleware/asyncHandler.js';
+import { deletePdf, storePdf } from '../storage/pdfStorage.js';
 
 const router = Router();
-const uploadDir = path.resolve(process.env.UPLOAD_DIR || 'private_uploads');
-fs.mkdirSync(uploadDir, { recursive:true });
-const storage = multer.diskStorage({
-  destination: (_,__,cb) => cb(null,uploadDir),
-  filename: (_,file,cb) => cb(null,`${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
-});
-const upload = multer({ storage, limits:{ fileSize: 25*1024*1024 }, fileFilter: (_,f,cb) => cb(null, f.mimetype === 'application/pdf' && path.extname(f.originalname).toLowerCase()==='.pdf') });
+const upload = multer({ storage: multer.memoryStorage(), limits:{ fileSize: 25*1024*1024 }, fileFilter: (_,f,cb) => cb(null, f.mimetype === 'application/pdf' && path.extname(f.originalname).toLowerCase()==='.pdf') });
 router.use(requireAuth, requireAdmin);
 router.get('/students', asyncHandler(async (_,res) => res.json(await User.find({ role:'student' }).populate('selectedCourse','courseName').sort({createdAt:-1}))));
 router.get('/announcements', asyncHandler(async (_,res) => res.json(await Announcement.find().populate('courseId','courseName').sort({createdAt:-1}))));
@@ -143,22 +137,45 @@ router.delete('/courses/:id',asyncHandler(async(req,res)=>{
 router.post('/notes', upload.single('pdf'), asyncHandler(async (req,res) => {
   if (!req.file) return res.status(400).json({message:'PDF required (max 25MB)'});
   const { title, courseId } = req.body;
-  if (!title || !await Course.findById(courseId)) { fs.unlinkSync(req.file.path); return res.status(400).json({message:'Title and valid course required'}); }
-  const note = await Note.create({title,courseId,storageName:req.file.filename,originalName:req.file.originalname,uploadedBy:req.user._id});
+  if (!title || !await Course.findById(courseId)) return res.status(400).json({message:'Title and valid course required'});
+  const storageName = `${crypto.randomUUID()}${path.extname(req.file.originalname).toLowerCase()}`;
+  const fileId = await storePdf(req.file.buffer, storageName, { originalName: req.file.originalname });
+  let note;
+  try {
+    note = await Note.create({title,courseId,storageName,fileId,originalName:req.file.originalname,uploadedBy:req.user._id});
+  } catch (error) {
+    await deletePdf(fileId);
+    throw error;
+  }
   res.status(201).json(note);
 }));
 router.patch('/notes/:id',upload.single('pdf'),asyncHandler(async(req,res)=>{
-  const note=await Note.findById(req.params.id);if(!note){if(req.file)fs.unlinkSync(req.file.path);return res.status(404).json({message:'Note not found'});}
+  const note=await Note.findById(req.params.id);if(!note)return res.status(404).json({message:'Note not found'});
   const {title,courseId}=req.body;const course=await Course.findById(courseId);
-  if(!title?.trim()||!course){if(req.file)fs.unlinkSync(req.file.path);return res.status(400).json({message:'Title and valid course required'});}
+  if(!title?.trim()||!course)return res.status(400).json({message:'Title and valid course required'});
   note.title=title.trim();note.courseId=course._id;
-  if(req.file){const old=path.join(uploadDir,note.storageName);note.storageName=req.file.filename;note.originalName=req.file.originalname;try{fs.unlinkSync(old)}catch{}}
-  await note.save();res.json(note);
+  let newFileId;
+  const previousFileId=note.fileId;
+  if(req.file){
+    note.storageName=`${crypto.randomUUID()}${path.extname(req.file.originalname).toLowerCase()}`;
+    note.originalName=req.file.originalname;
+    newFileId=await storePdf(req.file.buffer,note.storageName,{originalName:req.file.originalname});
+    note.fileId=newFileId;
+  }
+  try {
+    await note.save();
+  } catch (error) {
+    if (newFileId) await deletePdf(newFileId);
+    throw error;
+  }
+  if(newFileId && previousFileId) await deletePdf(previousFileId);
+  res.json(note);
 }));
 router.delete('/notes/:id', asyncHandler(async (req,res) => {
-  const note = await Note.findByIdAndDelete(req.params.id);
+  const note = await Note.findById(req.params.id);
   if (!note) return res.status(404).json({message:'Note not found'});
-  try { fs.unlinkSync(path.join(uploadDir,note.storageName)); } catch {}
+  if (note.fileId) await deletePdf(note.fileId);
+  await note.deleteOne();
   res.json({ok:true});
 }));
 router.get('/sessions', asyncHandler(async(_,res)=>res.json(await Session.find({expiresAt:{$gt:new Date()}}).populate('userId','name email status').select('userId deviceId lastActive expiresAt'))));

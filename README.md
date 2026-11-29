@@ -28,10 +28,10 @@ Vite embeds `VITE_*` values into the frontend build, so redeploy after changing 
   - `ADMIN_EMAIL`: email address that should receive the admin role.
   - `CLIENT_URL`: exact frontend origin, such as `https://academy-notes-portal.onrender.com` (no trailing slash). The existing `CLIENT_ORIGIN` name remains supported for compatibility.
   - `NODE_ENV`: `production`.
-  - `UPLOAD_DIR`: optional path for uploaded PDFs. For persistent uploads, attach a Render disk and set this to its mount path, for example `/var/data/private_uploads`.
+  - `UPLOAD_DIR`: optional legacy path used to migrate existing PDF files into MongoDB GridFS on startup. New PDF uploads are stored in MongoDB.
   - `PORT`: Render supplies this automatically; the application defaults to `5000` for local development.
 
-The backend exposes `GET /api/health`. MongoDB must be reachable from the Render service through the Atlas network access configuration. If using a Render disk for PDFs, mount it and set `UPLOAD_DIR` before starting the service; the default service filesystem is not persistent across redeploys.
+The backend exposes `GET /api/health`. MongoDB must be reachable from the Render service through the Atlas network access configuration. PDF files are stored in the `academyPdfs` GridFS bucket in the same MongoDB database as application data. Existing files are migrated automatically at startup when they are present in `UPLOAD_DIR` (default: `server/private_uploads`); files already lost from ephemeral server storage cannot be migrated and must be uploaded again. MongoDB Atlas storage limits and billing apply.
 
 For local development, set `CLIENT_URL` (or `CLIENT_ORIGIN`) to `http://localhost:5173`, and run the frontend and backend from their respective directories with `npm run dev`.
 

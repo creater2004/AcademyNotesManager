@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import Note from '../models/Note.js';
 import { requireAuth, requireApproved } from '../middleware/auth.js';
 import asyncHandler from '../middleware/asyncHandler.js';
+import { getPdfBucket } from '../storage/pdfStorage.js';
 
 const router = Router();
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || 'private_uploads');
@@ -15,6 +16,7 @@ async function findAuthorizedNote(req,res) {
   if (req.user.role !== 'admin' && String(note.courseId) !== String(req.user.selectedCourse)) {
     res.status(403).json({message:'Course access denied'}); return null;
   }
+  if (note.fileId) return {note,fileId:note.fileId};
   const filepath = path.join(uploadDir,note.storageName);
   if (!fs.existsSync(filepath)) { res.status(404).json({message:'File unavailable'}); return null; }
   return {note,filepath};
@@ -34,6 +36,15 @@ router.get('/:id/content', asyncHandler(async (req,res) => {
   res.setHeader('Pragma','no-cache');
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+  if (result.fileId) {
+    const downloadStream = getPdfBucket().openDownloadStream(result.fileId);
+    downloadStream.once('error', (error) => {
+      if (!res.headersSent) res.status(404).json({message:'File unavailable'});
+      else res.destroy(error);
+    });
+    downloadStream.pipe(res);
+    return;
+  }
   res.sendFile(result.filepath);
 }));
 router.get('/:id/watermark', asyncHandler(async (req,res) => {

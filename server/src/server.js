@@ -2,6 +2,8 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import app from './app.js';
 import Session from './models/Session.js';
+import Note from './models/Note.js';
+import { migrateLegacyPdfs } from './storage/pdfStorage.js';
 
 async function startServer() {
   const port = Number(process.env.PORT) || 5000;
@@ -55,6 +57,7 @@ async function startServer() {
     { unique: true, name: 'userId_1' },
   );
   await Session.init();
+  await migrateLegacyPdfs(Note);
   console.log('MongoDB connected');
   mongoose.connection.on('error', (error) => {
     console.error('MongoDB connection error:', error);
