@@ -15,6 +15,15 @@ export const api = axios.create({
   withCredentials: true,
 });
 
+api.interceptors.request.use((config) => {
+  const token =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem("academySessionToken")
+      : null;
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {

@@ -67,6 +67,11 @@ function Login({ setUser, theme, onToggleTheme, sessionNotice, clearSessionNotic
         courseId,
         deviceId: deviceId(),
       });
+      if (r.data.sessionToken) {
+        localStorage.setItem("academySessionToken", r.data.sessionToken);
+      } else {
+        localStorage.removeItem("academySessionToken");
+      }
       setUser(r.data.user);
       clearSessionNotice();
     } catch (e) {
@@ -186,6 +191,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
   async function logout() {
     try {
       await api.post("/api/auth/logout");
+      localStorage.removeItem("academySessionToken");
       setUser(null);
     } catch (e) {
       setMsg(e.response?.data?.message || "Unable to log out");
@@ -1084,6 +1090,7 @@ function App() {
   }
   useEffect(() => {
     function handleSessionExpired() {
+      localStorage.removeItem("academySessionToken");
       setUser(null);
       setSessionNotice("Your session ended or was replaced by a login on another device. Please sign in again.");
     }

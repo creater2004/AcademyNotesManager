@@ -60,17 +60,18 @@ router.post('/google', asyncHandler(async (req, res) => {
     user.status = 'approved';
     await user.save();
   }
+  let sessionToken;
   if (user.status === 'approved') {
     // Replacing the account's session limits it to one active device.
-    const sessionToken = jwt.sign({ uid: user._id.toString(), deviceId }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    sessionToken = jwt.sign({ uid: user._id.toString(), deviceId }, process.env.JWT_SECRET, { expiresIn: '7d' });
     await Session.findOneAndUpdate({ userId: user._id }, { userId: user._id, deviceId, tokenHash: hash(sessionToken), expiresAt: new Date(Date.now()+7*24*60*60*1000) }, { upsert: true });
     res.cookie('session', sessionToken, { ...sessionCookieOptions, maxAge: 7*24*60*60*1000 });
   }
-  res.json({ user: { id: user._id, name: user.name, email: user.email, role: user.role, status: user.status, courseId: user.selectedCourse }, loggedIn: user.status === 'approved' });
+  res.json({ user: { id: user._id, name: user.name, email: user.email, role: user.role, status: user.status, courseId: user.selectedCourse }, loggedIn: user.status === 'approved', ...(sessionToken && { sessionToken }) });
 }));
 router.get('/me', requireAuth, (req,res) => res.json({ user: { id:req.user._id, name:req.user.name, email:req.user.email, role:req.user.role, status:req.user.status, courseId:req.user.selectedCourse } }));
 router.post('/logout', asyncHandler(async (req,res) => {
-  const token = req.cookies?.session || req.headers.authorization?.replace(/^Bearer\s+/,'');
+  const token = req.headers.authorization?.replace(/^Bearer\s+/,'') || req.cookies?.session;
   if (token) {
     try {
       const payload = jwt.verify(token, process.env.JWT_SECRET, { ignoreExpiration: true });

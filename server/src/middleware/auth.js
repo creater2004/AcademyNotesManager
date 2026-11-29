@@ -5,7 +5,7 @@ import Session from '../models/Session.js';
 
 export async function requireAuth(req, res, next) {
   try {
-    const token = req.cookies?.session || req.headers.authorization?.replace(/^Bearer\s+/,'');
+    const token = req.headers.authorization?.replace(/^Bearer\s+/,'') || req.cookies?.session;
     if (!token) return res.status(401).json({ message: 'Login required' });
     const payload = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findById(payload.uid);
