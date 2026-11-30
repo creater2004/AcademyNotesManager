@@ -88,7 +88,6 @@ main.card h1 {
   width: clamp(140px, 17vw, 188px);
   height: auto;
   flex: 0 0 auto;
-  border-radius: 8px;
 }
 
 .brand-label {
@@ -426,6 +425,7 @@ form {
 }
 
 .admin-topbar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -453,6 +453,10 @@ form {
 }
 
 .admin-topbar .brand-label {
+  display: none;
+}
+
+.admin-mobile-logout {
   display: none;
 }
 
@@ -761,6 +765,7 @@ form {
 }
 
 .student-header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -938,7 +943,15 @@ body.app-theme-dark .announcement-form textarea {
   }
 
   .admin-sidebar .brand-lockup {
-    display: none;
+    display: flex;
+  }
+
+  .admin-sidebar .brand-logo {
+    width: 104px;
+  }
+
+  .admin-sidebar .brand-label {
+    display: flex;
   }
 
   .sidebar-caption {
@@ -966,25 +979,46 @@ body.app-theme-dark .announcement-form textarea {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 10px;
     margin-top: 10px;
     padding: 10px 4px 0;
   }
 
   .sidebar-account > span {
-    display: none;
+    display: block;
+    max-width: 100%;
+    color: var(--brand-muted);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
   }
 
   .sidebar-account button {
-    margin-top: 0;
+    display: none;
   }
 
   .admin-topbar {
+    position: relative;
     padding: 13px;
   }
 
+  .admin-mobile-logout {
+    display: block;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+  }
+
   .admin-topbar .brand-lockup {
-    display: none;
+    display: flex;
+  }
+
+  .admin-topbar .brand-logo {
+    width: 104px;
+  }
+
+  .admin-topbar .brand-label {
+    display: flex;
   }
 
   .admin-stat-grid {
@@ -1004,7 +1038,10 @@ body.app-theme-dark .announcement-form textarea {
   }
 
   .student-header-actions {
-    width: 100%;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: auto;
   }
 
   .student-header-actions .theme-toggle {

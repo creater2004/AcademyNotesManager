@@ -868,6 +868,13 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           </div>
           <Brand />
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+          <button
+            type="button"
+            className="button-secondary admin-mobile-logout"
+            onClick={logout}
+          >
+            Logout
+          </button>
         </header>
         {msg && (
           <div className="admin-message" role="status">
