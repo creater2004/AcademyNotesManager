@@ -931,11 +931,17 @@ body.app-theme-dark .announcement-form textarea {
 
 @media (max-width: 700px) {
   .admin-shell {
-    display: block;
+    display: flex;
+    flex-direction: column;
     min-height: 0;
   }
 
+  .admin-main {
+    order: 1;
+  }
+
   .admin-sidebar {
+    order: 2;
     position: static;
     min-height: 0;
     margin-bottom: 14px;
@@ -943,19 +949,11 @@ body.app-theme-dark .announcement-form textarea {
   }
 
   .admin-sidebar .brand-lockup {
-    display: flex;
-  }
-
-  .admin-sidebar .brand-logo {
-    width: 104px;
-  }
-
-  .admin-sidebar .brand-label {
-    display: flex;
+    display: none;
   }
 
   .sidebar-caption {
-    margin: 0 8px 8px;
+    display: none;
   }
 
   .admin-sidebar nav {
