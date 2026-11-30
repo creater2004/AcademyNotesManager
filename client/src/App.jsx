@@ -35,8 +35,14 @@ function ThemeToggle({ theme, onToggle }) {
       className="button-secondary theme-toggle"
       onClick={onToggle}
       aria-pressed={theme === "dark"}
+      aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
     >
-      {theme === "dark" ? "Light theme" : "Dark theme"}
+      <span className="theme-toggle-icon" aria-hidden="true">
+        {theme === "dark" ? "☀" : "☾"}
+      </span>
+      <span className="theme-toggle-text">
+        {theme === "dark" ? "Light theme" : "Dark theme"}
+      </span>
     </button>
   );
 }
@@ -832,7 +838,22 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
   return (
     <main className="admin-shell">
       <aside className="admin-sidebar">
-        <Brand />
+        <div className="admin-mobile-brand-row">
+          <Brand />
+          <div className="admin-mobile-actions">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+            <button
+              type="button"
+              className="button-secondary admin-mobile-logout"
+              onClick={logout}
+              aria-label="Logout"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 5H5v14h5v2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5v2Zm7.59 6-3.3-3.29 1.42-1.42L21.42 12l-5.71 5.71-1.42-1.42L17.59 13H9v-2h8.59Z" />
+              </svg>
+            </button>
+          </div>
+        </div>
         <p className="sidebar-caption">ADMIN WORKSPACE</p>
         <nav aria-label="Admin sections">
           {navigation.map(([id, label]) => (

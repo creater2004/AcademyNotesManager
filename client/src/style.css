@@ -460,6 +460,24 @@ form {
   display: none;
 }
 
+.admin-mobile-brand-row {
+  display: block;
+}
+
+.admin-mobile-actions {
+  display: none;
+}
+
+.theme-toggle-icon {
+  display: none;
+}
+
+.theme-toggle svg,
+.theme-toggle-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
 .admin-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -937,29 +955,93 @@ body.app-theme-dark .announcement-form textarea {
   }
 
   .admin-main {
-    order: 1;
+    order: 2;
   }
 
   .admin-sidebar {
-    order: 2;
+    order: 1;
     position: static;
     min-height: 0;
-    margin-bottom: 14px;
+    width: 100%;
+    margin-bottom: 12px;
     padding: 12px;
   }
 
   .admin-sidebar .brand-lockup {
+    display: flex;
+    align-items: center;
+  }
+
+  .admin-sidebar .brand-logo {
+    width: clamp(96px, 32vw, 118px);
+  }
+
+  .admin-sidebar .brand-label {
+    display: flex;
+  }
+
+  .admin-mobile-brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .admin-mobile-actions {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 7px;
+  }
+
+  .admin-mobile-actions .theme-toggle {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 8px;
+  }
+
+  .admin-mobile-actions .theme-toggle-text {
     display: none;
   }
 
+  .admin-mobile-actions .theme-toggle-icon {
+    display: inline-grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+
+  .admin-mobile-actions .admin-mobile-logout {
+    display: grid;
+    position: static;
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 8px;
+    place-items: center;
+  }
+
+  .admin-mobile-actions .admin-mobile-logout svg {
+    width: 21px;
+    height: 21px;
+    fill: currentColor;
+  }
+
   .sidebar-caption {
-    display: none;
+    display: block;
+    margin: 10px 8px 8px;
   }
 
   .admin-sidebar nav {
     display: flex;
+    width: 100%;
     gap: 7px;
     overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
   }
 
   .sidebar-link {
@@ -996,8 +1078,7 @@ body.app-theme-dark .announcement-form textarea {
   }
 
   .admin-topbar {
-    position: relative;
-    padding: 13px;
+    display: none;
   }
 
   .admin-mobile-logout {
@@ -1071,6 +1152,26 @@ body.app-theme-dark .announcement-form textarea {
 @media (max-width: 480px) {
   body {
     padding: 10px;
+  }
+
+  .admin-sidebar {
+    padding: 10px;
+  }
+
+  .admin-sidebar .brand-lockup {
+    gap: 8px;
+  }
+
+  .admin-sidebar .brand-logo {
+    width: 92px;
+  }
+
+  .admin-sidebar .brand-label strong {
+    font-size: 0.92rem;
+  }
+
+  .admin-sidebar .brand-label span {
+    font-size: 0.72rem;
   }
 
   main.card,
