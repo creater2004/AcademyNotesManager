@@ -1,7 +1,9 @@
 .sv-modal{position:fixed;inset:0;background:#111827;z-index:10000;color:#f9fafb;display:flex;flex-direction:column;padding:10px;overflow:auto}
 .sv-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px}
 .sv-toolbar>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.sv-toolbar button{background:#334155}
+.sv-toolbar button{background:#334155;color:#f9fafb}
+.sv-toolbar button:disabled{background:#475569;color:#f9fafb;opacity:1}
+.sv-toolbar .sv-nav-button:not(:disabled):hover{border-color:#fbcd17;background:#fbcd17;color:#0f172a}
 .sv-toolbar .sv-theme-toggle{border-color:#f0d26c;background:#fbcd17;color:#0f172a}
 .sv-close{background:#b42318!important}
 .sv-stage{position:relative;display:flex;justify-content:center;align-items:flex-start;overflow:auto;background:#374151;padding:14px;min-height:50vh}

@@ -62,7 +62,7 @@ export default function SecureViewer({note,onClose,theme='light',onToggleTheme})
    return()=>{document.removeEventListener('visibilitychange',onVisibility);document.removeEventListener('keydown',onKey);containerRef.current?.removeEventListener('contextmenu',onContext);};
  },[]);
  return <div className="sv-modal" ref={containerRef} role="dialog" aria-modal="true">
-   <div className="sv-toolbar"><strong>{note.title}</strong><div>{onToggleTheme&&<button className="sv-theme-toggle" onClick={onToggleTheme}>{theme==='dark'?'Light theme':'Dark theme'}</button>}<button disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Prev</button><span>{page} / {pageCount||'—'}</span><button disabled={page>=pageCount} onClick={()=>setPage(p=>p+1)}>Next</button><button className="sv-close" onClick={onClose}>Close</button></div></div>
+   <div className="sv-toolbar"><strong>{note.title}</strong><div>{onToggleTheme&&<button className="sv-theme-toggle" onClick={onToggleTheme}>{theme==='dark'?'Light theme':'Dark theme'}</button>}<button className="sv-nav-button" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Prev</button><span>{page} / {pageCount||'—'}</span><button className="sv-nav-button" disabled={page>=pageCount} onClick={()=>setPage(p=>p+1)}>Next</button><button className="sv-close" onClick={onClose}>Close</button></div></div>
    {busy&&<p>Loading document…</p>}{err&&<p className="sv-error">{err}</p>}
    <div className="sv-stage" ref={stageRef}>
      {hidden&&<div className="sv-blur"><strong>Viewer paused</strong><span>Return to the document window.</span></div>}

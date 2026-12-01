@@ -67,9 +67,9 @@ router.post('/google', asyncHandler(async (req, res) => {
     await Session.findOneAndUpdate({ userId: user._id }, { userId: user._id, deviceId, tokenHash: hash(sessionToken), expiresAt: new Date(Date.now()+7*24*60*60*1000) }, { upsert: true });
     res.cookie('session', sessionToken, { ...sessionCookieOptions, maxAge: 7*24*60*60*1000 });
   }
-  res.json({ user: { id: user._id, name: user.name, email: user.email, role: user.role, status: user.status, courseId: user.selectedCourse }, loggedIn: user.status === 'approved', ...(sessionToken && { sessionToken }) });
+  res.json({ user: { id: user._id, name: user.name, email: user.email, role: user.role, status: user.status, courseId: user.selectedCourse, coursePartId: user.selectedCoursePart, coursePartIds: user.selectedCourseParts }, loggedIn: user.status === 'approved', ...(sessionToken && { sessionToken }) });
 }));
-router.get('/me', requireAuth, (req,res) => res.json({ user: { id:req.user._id, name:req.user.name, email:req.user.email, role:req.user.role, status:req.user.status, courseId:req.user.selectedCourse } }));
+router.get('/me', requireAuth, (req,res) => res.json({ user: { id:req.user._id, name:req.user.name, email:req.user.email, role:req.user.role, status:req.user.status, courseId:req.user.selectedCourse, coursePartId:req.user.selectedCoursePart, coursePartIds:req.user.selectedCourseParts } }));
 router.post('/logout', asyncHandler(async (req,res) => {
   const token = req.headers.authorization?.replace(/^Bearer\s+/,'') || req.cookies?.session;
   if (token) {

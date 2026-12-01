@@ -456,6 +456,41 @@ form {
   display: none;
 }
 
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-refresh-button {
+  display: inline-grid;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  padding: 8px;
+  place-items: center;
+}
+
+.admin-refresh-button svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.admin-refresh-button .is-spinning {
+  animation: admin-refresh-spin 800ms linear infinite;
+}
+
+@keyframes admin-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .admin-mobile-logout {
   display: none;
 }
@@ -469,13 +504,19 @@ form {
 }
 
 .theme-toggle-icon {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .theme-toggle svg,
 .theme-toggle-icon svg {
   width: 20px;
   height: 20px;
+}
+
+.theme-toggle-icon svg {
+  flex: 0 0 auto;
 }
 
 .admin-stat-grid {
@@ -519,6 +560,162 @@ form {
 
 .admin-form {
   align-items: center;
+}
+
+.note-upload-fields,
+.notes-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.note-upload-fields > input,
+.note-upload-fields > select,
+.notes-filters > input,
+.notes-filters > select {
+  width: 100%;
+  min-width: 0;
+}
+
+.note-upload-hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.pdf-dropzone {
+  position: relative;
+  display: grid;
+  flex: 1 1 100%;
+  justify-items: center;
+  gap: 7px;
+  min-height: 150px;
+  padding: 20px;
+  overflow: hidden;
+  border: 2px dashed var(--brand-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--brand-surface) 92%, var(--brand-accent));
+  color: var(--brand-ink);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.pdf-dropzone:hover,
+.pdf-dropzone.is-dragging,
+.pdf-dropzone.has-file {
+  border-color: var(--brand-accent-hover);
+  background: color-mix(in srgb, var(--brand-surface) 82%, var(--brand-accent));
+}
+
+.pdf-dropzone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pdf-dropzone input[type="file"]:focus-visible {
+  outline: 3px solid var(--brand-accent);
+  outline-offset: -5px;
+}
+
+.pdf-dropzone-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand-accent);
+}
+
+.pdf-dropzone-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--brand-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.pdf-selected-file {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--brand-border);
+  border-radius: 10px;
+  background: var(--brand-surface);
+}
+
+.pdf-selected-file > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pdf-selected-file strong {
+  overflow-wrap: anywhere;
+}
+
+.pdf-preview {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.pdf-preview summary {
+  width: fit-content;
+  margin-bottom: 8px;
+  color: var(--brand-ink);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.pdf-preview iframe {
+  display: block;
+  width: 100%;
+  height: min(55vh, 480px);
+  border: 1px solid var(--brand-border);
+  border-radius: 8px;
+  background: var(--brand-surface);
+}
+
+.upload-progress {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 7px;
+}
+
+.upload-progress-copy {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--brand-muted);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.upload-progress progress {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--brand-accent-hover);
+}
+
+.notes-filters {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.notes-filters > .small {
+  margin: 0;
 }
 
 .admin-form > input:not([type="file"]),
@@ -568,9 +765,94 @@ form {
   border-radius: 12px;
 }
 
+.note-uploaded-highlight {
+  border-color: var(--brand-accent) !important;
+  box-shadow: 0 0 0 2px rgb(251 205 23 / 22%);
+  animation: note-upload-highlight 1.4s ease-in-out 2;
+}
+
+@keyframes note-upload-highlight {
+  50% {
+    background: color-mix(in srgb, var(--brand-surface) 82%, var(--brand-accent));
+  }
+}
+
 .admin-list-item > div:first-child {
   display: grid;
   gap: 5px;
+}
+
+.course-list-item {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--brand-border);
+  border-radius: 12px;
+}
+
+.course-list-header,
+.course-list-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.course-list-summary {
+  justify-content: flex-start;
+}
+
+.course-list-summary > div {
+  display: grid;
+  gap: 5px;
+}
+
+.course-parts-toggle {
+  display: grid;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 7px;
+  place-items: center;
+  border: 1px solid var(--brand-border);
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+}
+
+.course-parts-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  transition: transform 140ms ease;
+}
+
+.course-parts-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.course-parts-panel {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 0 48px;
+  border-top: 1px solid var(--brand-border);
+}
+
+.course-part-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.course-part-row > span {
+  font-weight: 600;
+}
+
+.course-part-row button {
+  padding: 7px 10px;
+  font-size: 0.84rem;
 }
 
 .table-secondary {
@@ -817,6 +1099,69 @@ form {
   gap: 9px;
 }
 
+.student-mobile-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.student-mobile-logout svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.student-assigned-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+  max-width: 220px;
+}
+
+.student-course-parts {
+  display: grid;
+  gap: 8px;
+  min-width: 220px;
+}
+
+.student-part-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 260px;
+}
+
+.student-part-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--brand-border);
+  border-radius: 999px;
+  background: var(--brand-surface);
+  color: var(--brand-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.student-part-checkbox input {
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #187443;
+}
+
+.student-part-checkbox.selected {
+  border-color: #187443;
+  background: #e8f7ed;
+  color: #187443;
+}
+
 body.app-theme-dark .student-header,
 body.app-theme-dark .card,
 body.app-theme-dark .announcement-card,
@@ -1001,6 +1346,11 @@ body.app-theme-dark .announcement-form textarea {
     padding: 8px;
   }
 
+  .admin-mobile-actions .admin-refresh-button {
+    display: grid;
+    position: static;
+  }
+
   .admin-mobile-actions .theme-toggle-text {
     display: none;
   }
@@ -1116,15 +1466,47 @@ body.app-theme-dark .announcement-form textarea {
     flex-direction: column;
   }
 
+  .course-list-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .course-parts-panel {
+    padding-left: 0;
+  }
+
   .student-header-actions {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    width: auto;
+    position: static;
+    width: 100%;
+    justify-content: flex-end;
   }
 
   .student-header-actions .theme-toggle {
-    margin-right: auto;
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 8px;
+  }
+
+  .student-header-actions .theme-toggle-text,
+  .student-header-actions .student-mobile-logout span {
+    display: none;
+  }
+
+  .student-header-actions .student-mobile-logout {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 8px;
+  }
+
+  .student-header-actions .student-mobile-logout svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .student-header .brand-logo {
+    width: clamp(92px, 32vw, 118px);
   }
 
   .announcement-heading {
@@ -1210,5 +1592,249 @@ body.app-theme-dark .announcement-form textarea {
   .announcement-form > textarea {
     width: 100%;
     min-width: 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  body {
+    padding: 18px;
+  }
+
+  .admin-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .admin-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .student-dashboard {
+    width: 100%;
+  }
+
+  .student-course-parts {
+    min-width: 190px;
+  }
+}
+
+@media (max-width: 700px) {
+  body {
+    padding: 10px;
+  }
+
+  .admin-main,
+  .student-dashboard,
+  .wide {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-main {
+    padding-bottom: 20px;
+  }
+
+  .admin-sidebar,
+  .admin-topbar,
+  .student-header,
+  .card,
+  main.card {
+    border-radius: 12px;
+  }
+
+  .admin-sidebar nav {
+    max-width: 100%;
+    scrollbar-width: thin;
+  }
+
+  .sidebar-link {
+    min-height: 40px;
+  }
+
+  .sidebar-account {
+    min-width: 0;
+  }
+
+  .sidebar-account strong,
+  .sidebar-account > span {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-form,
+  .announcement-form {
+    align-items: stretch;
+  }
+
+  .admin-form > input:not([type="file"]),
+  .admin-form > select,
+  .admin-form input[type="file"],
+  .admin-form > button,
+  .announcement-form > input,
+  .announcement-form > select,
+  .announcement-form > textarea,
+  .announcement-form > button,
+  .section-heading > select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .section-heading {
+    align-items: stretch;
+  }
+
+  .section-heading > button,
+  .section-heading .button-secondary {
+    align-self: flex-start;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .admin-table {
+    min-width: 760px;
+  }
+
+  .admin-list-item,
+  .course-list-item,
+  .announcement-card {
+    overflow-wrap: anywhere;
+  }
+
+  .course-list-header > .table-actions,
+  .admin-list-item > .table-actions,
+  .announcement-card .table-actions {
+    width: 100%;
+  }
+
+  .course-list-header .table-actions > button,
+  .admin-list-item > .table-actions > button,
+  .announcement-card .table-actions > button {
+    flex: 1 1 auto;
+  }
+
+  .student-header {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .student-header > div:not(.brand-lockup):not(.student-header-actions) {
+    flex: 1 1 100%;
+  }
+
+  .student-header-actions {
+    width: auto;
+    margin-left: auto;
+  }
+
+  .student-course-parts,
+  .student-part-checkboxes {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .sv-modal {
+    padding: 8px;
+  }
+
+  .sv-toolbar {
+    align-items: flex-start;
+    padding: 6px;
+  }
+
+  .sv-toolbar > strong {
+    flex: 1 1 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .sv-toolbar > div {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .sv-toolbar button {
+    padding: 8px 10px;
+  }
+
+  .sv-toolbar > div > span {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .sv-stage {
+    min-height: 0;
+    padding: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  main.card,
+  .card {
+    padding: 14px;
+  }
+
+  .brand-lockup {
+    gap: 8px;
+  }
+
+  .brand-label {
+    padding-left: 8px;
+  }
+
+  .brand-label strong {
+    font-size: 1rem;
+  }
+
+  .brand-label span {
+    font-size: 0.78rem;
+  }
+
+  .admin-mobile-actions {
+    gap: 5px;
+  }
+
+  .admin-mobile-actions .theme-toggle,
+  .admin-mobile-actions .admin-refresh-button,
+  .admin-mobile-actions .admin-mobile-logout {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+  }
+
+  .admin-stat-grid {
+    gap: 8px;
+  }
+
+  .admin-stat-card {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .admin-stat-card span {
+    font-size: 0.78rem;
+  }
+
+  .admin-stat-card strong {
+    font-size: 1.45rem;
+  }
+
+  .course-list-header .table-actions > button,
+  .admin-list-item > .table-actions > button,
+  .announcement-card .table-actions > button {
+    flex-basis: 100%;
+  }
+
+  .sv-toolbar > div > span {
+    flex-basis: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

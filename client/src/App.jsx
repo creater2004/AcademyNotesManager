@@ -1,9 +1,10 @@
-import React, { lazy, Suspense, useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
 import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import { api } from "./api.js";
 
 const SecureViewer = lazy(() => import("./components/SecureViewer.jsx"));
+const MAX_PDF_SIZE = 25 * 1024 * 1024;
 
 function getSavedTheme() {
   const savedTheme =
@@ -38,7 +39,16 @@ function ThemeToggle({ theme, onToggle }) {
       aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
     >
       <span className="theme-toggle-icon" aria-hidden="true">
-        {theme === "dark" ? "☀" : "☾"}
+        {theme === "dark" ? (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z" />
+          </svg>
+        )}
       </span>
       <span className="theme-toggle-text">
         {theme === "dark" ? "Light theme" : "Dark theme"}
@@ -119,28 +129,53 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
   const [students, setStudents] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [msg, setMsg] = useState("");
+  const [refreshingAdminData, setRefreshingAdminData] = useState(false);
   const [activeNote, setActiveNote] = useState(null);
   const [section, setSection] = useState("overview");
   const [studentCourse, setStudentCourse] = useState("");
   const [courseName, setCourseName] = useState("");
+  const [coursePartName, setCoursePartName] = useState("");
+  const [coursePartCourseId, setCoursePartCourseId] = useState("");
+  const [expandedCourseIds, setExpandedCourseIds] = useState([]);
   const [title, setTitle] = useState("");
+  const [coursePartId, setCoursePartId] = useState("");
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementMessage, setAnnouncementMessage] = useState("");
   const [courseId, setCourseId] = useState("");
   const [pdf, setPdf] = useState(null);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState("");
+  const [isDraggingPdf, setIsDraggingPdf] = useState(false);
+  const [isUploadingNote, setIsUploadingNote] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [highlightedNoteId, setHighlightedNoteId] = useState("");
+  const [notesSearch, setNotesSearch] = useState("");
+  const [notesFilterCourseId, setNotesFilterCourseId] = useState("");
+  const [notesFilterPartId, setNotesFilterPartId] = useState("");
+  const uploadInProgress = useRef(false);
   const [editNote, setEditNote] = useState(null);
-  const [editCourse, setEditCourse] = useState(null);
   const [editAnnouncement, setEditAnnouncement] = useState(null);
   const [announcementCourse, setAnnouncementCourse] = useState("");
   const [announcementVisible, setAnnouncementVisible] = useState(true);
   const [announcementHighlighted, setAnnouncementHighlighted] = useState(false);
-  const load = () =>
-    api
-      .get("/api/notes")
-      .then((r) => setNotes(r.data))
-      .catch((e) =>
-        setMsg(e.response?.data?.message || "Unable to load notes"),
-      );
+  const load = async () => {
+    try {
+      const response = await api.get("/api/notes");
+      setNotes(response.data);
+      return true;
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to load notes");
+      return false;
+    }
+  };
+  useEffect(() => {
+    if (!pdf) {
+      setPdfPreviewUrl("");
+      return undefined;
+    }
+    const previewUrl = URL.createObjectURL(pdf);
+    setPdfPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [pdf]);
   const loadAdminData = async () => {
     try {
       const [studentResponse, courseResponse, announcementResponse] =
@@ -156,6 +191,29 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
       setMsg(e.response?.data?.message || "Unable to load admin data");
     }
   };
+  async function refreshAdminData() {
+    if (refreshingAdminData) return;
+    setRefreshingAdminData(true);
+    setMsg("");
+    try {
+      const [studentResponse, courseResponse, announcementResponse, notesResponse] =
+        await Promise.all([
+          api.get("/api/admin/students"),
+          api.get("/api/courses"),
+          api.get("/api/admin/announcements"),
+          api.get("/api/notes"),
+        ]);
+      setStudents(studentResponse.data);
+      setCourses(courseResponse.data);
+      setAnnouncements(announcementResponse.data);
+      setNotes(notesResponse.data);
+      setMsg("Admin panel refreshed successfully");
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to refresh admin panel");
+    } finally {
+      setRefreshingAdminData(false);
+    }
+  }
   const loadAnnouncements = async () => {
     try {
       const response = await api.get("/api/announcements");
@@ -169,6 +227,50 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     if (user.role === "admin") loadAdminData();
     else if (user.status === "approved") loadAnnouncements();
   }, [user]);
+  useEffect(() => {
+    if (user.role !== "admin" && user.status !== "approved") return undefined;
+
+    let active = true;
+    let timeoutId;
+    const refreshLiveData = async () => {
+      try {
+        if (user.role === "admin") {
+          const [studentResponse, courseResponse, announcementResponse, notesResponse] =
+            await Promise.all([
+              api.get("/api/admin/students"),
+              api.get("/api/courses"),
+              api.get("/api/admin/announcements"),
+              api.get("/api/notes"),
+            ]);
+          if (!active) return;
+          setStudents(studentResponse.data);
+          setCourses(courseResponse.data);
+          setAnnouncements(announcementResponse.data);
+          setNotes(notesResponse.data);
+        } else {
+          const [notesResponse, announcementResponse] = await Promise.all([
+            api.get("/api/notes"),
+            api.get("/api/announcements"),
+          ]);
+          if (!active) return;
+          setNotes(notesResponse.data);
+          setAnnouncements(announcementResponse.data);
+        }
+      } catch (e) {
+        if (active) {
+          setMsg(e.response?.data?.message || "Unable to refresh dashboard data");
+        }
+      }
+
+      if (active) timeoutId = window.setTimeout(refreshLiveData, 2000);
+    };
+
+    timeoutId = window.setTimeout(refreshLiveData, 2000);
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [user.role, user.status]);
   if (user.status !== "approved")
     return (
       <main className="card account-status-card">
@@ -207,9 +309,18 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     const response = await api.get("/api/admin/students");
     setStudents(response.data);
   }
-  async function status(id, status) {
+  async function status(id, status, courseId, coursePartId, coursePartIds) {
     try {
-      await api.patch(`/api/admin/students/${id}/status`, { status });
+      if (status === "approved" && (!courseId || (courseHasParts(courseId) && !coursePartId))) {
+        setMsg("Select both a course and a course part before approval");
+        return;
+      }
+      await api.patch(`/api/admin/students/${id}/status`, {
+        status,
+        ...(courseId && { courseId }),
+        ...(coursePartId && { coursePartId }),
+        ...(coursePartIds && { coursePartIds }),
+      });
       await refreshStudents();
       setMsg(`Student ${status}`);
     } catch (e) {
@@ -228,10 +339,19 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
       setMsg(e.response?.data?.message || "Unable to delete student");
     }
   }
-  async function assignCourse(id, courseId) {
+  async function assignCourse(
+    id,
+    courseId,
+    coursePartId = "",
+    coursePartIds,
+  ) {
     if (!courseId) return;
     try {
-      await api.patch(`/api/admin/students/${id}/course`, { courseId });
+      await api.patch(`/api/admin/students/${id}/course`, {
+        courseId,
+        coursePartId,
+        ...(coursePartIds && { coursePartIds }),
+      });
       await refreshStudents();
       setMsg("Student course updated");
     } catch (e) {
@@ -249,22 +369,95 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
       setMsg(e.response?.data?.message || "Unable to add course");
     }
   }
+  function courseHasParts(id) {
+    return (courses.find((course) => course._id === id)?.parts || []).length > 0;
+  }
+  function courseParts(id) {
+    return courses.find((course) => course._id === id)?.parts || [];
+  }
+  async function addCoursePart(e) {
+    e.preventDefault();
+    if (!coursePartCourseId) {
+      setMsg("Select a course first");
+      return;
+    }
+    try {
+      await api.post(`/api/admin/courses/${coursePartCourseId}/parts`, {
+        name: coursePartName,
+      });
+      setCoursePartName("");
+      setCoursePartCourseId("");
+      await loadAdminData();
+      setMsg("Course part added");
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to add course part");
+    }
+  }
+  async function removeCoursePart(course, part) {
+    if (!confirm(`Delete part "${part.name}" from ${course.courseName}?`)) return;
+    try {
+      await api.delete(`/api/admin/courses/${course._id}/parts/${part._id}`);
+      await loadAdminData();
+      setMsg("Course part deleted");
+    } catch (e) {
+      setMsg(e.response?.data?.message || "Unable to delete course part");
+    }
+  }
+  function choosePdf(file) {
+    if (!file) return;
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
+      setPdf(null);
+      setMsg("Please choose a PDF file");
+      return;
+    }
+    if (file.size > MAX_PDF_SIZE) {
+      setPdf(null);
+      setMsg("PDF must be 25 MB or smaller");
+      return;
+    }
+    setPdf(file);
+    setMsg("");
+  }
   async function upload(e) {
     e.preventDefault();
+    if (uploadInProgress.current || !pdf) return;
+    uploadInProgress.current = true;
+    setIsUploadingNote(true);
+    setUploadProgress(0);
     const form = e.currentTarget;
     const fd = new FormData();
     fd.append("title", title);
     fd.append("courseId", courseId);
+    fd.append("coursePartId", coursePartId);
     fd.append("pdf", pdf);
     try {
-      await api.post("/api/admin/notes", fd);
+      const response = await api.post("/api/admin/notes", fd, {
+        onUploadProgress: (event) => {
+          if (event.total) {
+            setUploadProgress(Math.round((event.loaded / event.total) * 100));
+          }
+        },
+      });
       setTitle("");
+      setCoursePartId("");
       setPdf(null);
       form.reset();
-      setMsg("Notes uploaded");
-      await load();
+      const notesLoaded = await load();
+      if (notesLoaded) {
+        setHighlightedNoteId(response.data._id);
+        setMsg(
+          `Uploaded "${response.data.title}" successfully`,
+        );
+      }
     } catch (e) {
       setMsg(e.response?.data?.message || "Unable to upload notes");
+    } finally {
+      uploadInProgress.current = false;
+      setIsUploadingNote(false);
+      setUploadProgress(0);
     }
   }
   async function saveNote(e) {
@@ -272,6 +465,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     const fd = new FormData();
     fd.append("title", editNote.title);
     fd.append("courseId", editNote.courseId);
+    fd.append("coursePartId", editNote.coursePartId || "");
     if (editNote.pdf) fd.append("pdf", editNote.pdf);
     try {
       await api.patch(`/api/admin/notes/${editNote._id}`, fd);
@@ -286,6 +480,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     if (!confirm(`Delete note: ${n.title}?`)) return;
     try {
       await api.delete(`/api/admin/notes/${n._id}`);
+      if (highlightedNoteId === n._id) setHighlightedNoteId("");
       await load();
     } catch (e) {
       setMsg(e.response?.data?.message || "Unable to delete note");
@@ -304,20 +499,6 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
       setMsg("Course deleted");
     } catch (e) {
       setMsg(e.response?.data?.message || "Could not delete course");
-    }
-  }
-  async function saveCourse(e) {
-    e.preventDefault();
-    try {
-      await api.patch(`/api/admin/courses/${editCourse._id}`, {
-        courseName: editCourse.courseName,
-        description: editCourse.description,
-      });
-      setEditCourse(null);
-      await loadAdminData();
-      setMsg("Course updated");
-    } catch (e) {
-      setMsg(e.response?.data?.message || "Unable to update course");
     }
   }
   function resetAnnouncementForm() {
@@ -414,6 +595,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           <tr>
             <th>Student</th>
             <th>Course</th>
+            <th>Course part</th>
             <th>Status</th>
             <th>Actions</th>
           </tr>
@@ -440,6 +622,80 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                 </select>
               </td>
               <td>
+                {(() => {
+                  const assignedIds = [
+                    ...(student.selectedCourseParts || []).map((id) => String(id)),
+                    ...(student.selectedCoursePart
+                      ? [String(student.selectedCoursePart)]
+                      : []),
+                  ];
+                  const uniqueIds = [...new Set(assignedIds)];
+                  const parts = courseParts(student.selectedCourse?._id);
+                  return (
+                    <div className="student-course-parts">
+                      <select
+                        aria-label={`Current active part for ${student.name}`}
+                        value={student.selectedCoursePart || ""}
+                        onChange={(e) =>
+                          assignCourse(
+                            student._id,
+                            student.selectedCourse?._id || "",
+                            e.target.value,
+                            uniqueIds,
+                          )
+                        }
+                        disabled={!student.selectedCourse}
+                      >
+                        <option value="">Select active part</option>
+                        {parts.map((part) => (
+                          <option key={part._id} value={part._id}>
+                            {part.name}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="student-part-checkboxes">
+                        {parts.map((part) => {
+                          const selected = uniqueIds.includes(String(part._id));
+                          return (
+                            <label
+                              className={`student-part-checkbox ${selected ? "selected" : ""}`}
+                              key={part._id}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selected}
+                                onChange={(e) => {
+                                  const nextIds = e.target.checked
+                                    ? [...uniqueIds, String(part._id)]
+                                    : uniqueIds.filter(
+                                        (id) => id !== String(part._id),
+                                      );
+                                  const activePart =
+                                    String(student.selectedCoursePart) === String(part._id) &&
+                                    !e.target.checked
+                                      ? nextIds[0] || ""
+                                      : student.selectedCoursePart || nextIds[0] || "";
+                                  assignCourse(
+                                    student._id,
+                                    student.selectedCourse?._id || "",
+                                    activePart,
+                                    nextIds,
+                                  );
+                                }}
+                              />
+                              <span>{part.name}</span>
+                            </label>
+                          );
+                        })}
+                        {parts.length === 0 && (
+                          <span className="table-secondary">No parts available</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </td>
+              <td>
                 <span className={`status-badge status-${student.status}`}>
                   {student.status}
                 </span>
@@ -447,7 +703,26 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
               <td>
                 <div className="table-actions">
                   {student.status !== "approved" && (
-                    <button onClick={() => status(student._id, "approved")}>
+                    <button
+                      onClick={() =>
+                        status(
+                          student._id,
+                          "approved",
+                          student.selectedCourse?._id,
+                          student.selectedCoursePart,
+                          [
+                            ...new Set([
+                              ...(student.selectedCourseParts || []).map((id) =>
+                                String(id),
+                              ),
+                              ...(student.selectedCoursePart
+                                ? [String(student.selectedCoursePart)]
+                                : []),
+                            ]),
+                          ],
+                        )
+                      }
+                    >
                       Approve
                     </button>
                   )}
@@ -471,7 +746,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           ))}
           {studentsToShow.length === 0 && (
             <tr>
-              <td colSpan="4" className="empty-row">
+              <td colSpan="5" className="empty-row">
                 No students found for this course.
               </td>
             </tr>
@@ -480,74 +755,106 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
       </table>
     </div>
   );
-  const courseEditor = editCourse && (
-    <form
-      className="admin-form"
-      onSubmit={saveCourse}
-      key={editCourse._id}
-    >
-      <input
-        value={editCourse.courseName}
-        onChange={(e) =>
-          setEditCourse({ ...editCourse, courseName: e.target.value })
-        }
-        aria-label="Course name"
-        required
-      />
-      <input
-        placeholder="Description"
-        value={editCourse.description || ""}
-        onChange={(e) =>
-          setEditCourse({ ...editCourse, description: e.target.value })
-        }
-      />
-      <button>Save course</button>
-      <button type="button" className="button-secondary" onClick={() => setEditCourse(null)}>
-        Cancel
-      </button>
-    </form>
-  );
   const courseList = (
     <div className="admin-list">
       {courses.map((course) => {
         const count = students.filter(
           (student) => String(student.selectedCourse?._id) === course._id,
         ).length;
+        const expanded = expandedCourseIds.includes(course._id);
         return (
-          <div className="admin-list-item" key={course._id}>
-            <div>
-              <strong>{course.courseName}</strong>
-              <span className="table-secondary">{count} students</span>
+          <div className="course-list-item" key={course._id}>
+            <div className="course-list-header">
+              <div className="course-list-summary">
+                <button
+                  type="button"
+                  className="course-parts-toggle"
+                  aria-expanded={expanded}
+                  aria-label={`${expanded ? "Hide" : "Show"} parts for ${course.courseName}`}
+                  onClick={() =>
+                    setExpandedCourseIds((current) =>
+                      expanded
+                        ? current.filter((id) => id !== course._id)
+                        : [...current, course._id],
+                    )
+                  }
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="m6 8 4 4 4-4" />
+                  </svg>
+                </button>
+                <div>
+                  <strong>{course.courseName}</strong>
+                  <span className="table-secondary">{count} students</span>
+                </div>
+              </div>
+              <div className="table-actions">
+                <button
+                  className="button-secondary"
+                  onClick={() => {
+                    setStudentCourse(course._id);
+                    setSection("students");
+                  }}
+                >
+                  View students
+                </button>
+                <button className="danger" onClick={() => removeCourse(course)}>
+                  Delete
+                </button>
+              </div>
             </div>
-            <div className="table-actions">
-              <button
-                className="button-secondary"
-                onClick={() => {
-                  setStudentCourse(course._id);
-                  setSection("students");
-                }}
-              >
-                View students
-              </button>
-              <button onClick={() => setEditCourse({ ...course })}>Edit</button>
-              <button className="danger" onClick={() => removeCourse(course)}>
-                Delete
-              </button>
-            </div>
+            {expanded && (
+              <div className="course-parts-panel">
+                {(course.parts || []).length ? (
+                  course.parts.map((part) => (
+                    <div className="course-part-row" key={part._id}>
+                      <span>{part.name}</span>
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={() => removeCoursePart(course, part)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <span className="table-secondary">No parts added</span>
+                )}
+              </div>
+            )}
           </div>
         );
       })}
       {courses.length === 0 && <p className="empty-row">No courses yet.</p>}
     </div>
   );
+  const filteredNotes = notes.filter((note) => {
+    const matchesSearch = note.title
+      .toLowerCase()
+      .includes(notesSearch.trim().toLowerCase());
+    const matchesCourse =
+      !notesFilterCourseId ||
+      String(note.courseId?._id || note.courseId) === notesFilterCourseId;
+    const matchesPart =
+      !notesFilterPartId ||
+      String(note.coursePartId || "") === notesFilterPartId;
+    return matchesSearch && matchesCourse && matchesPart;
+  });
   const notesList = (
     <div className="admin-list">
-      {notes.map((note) => (
-        <div className="admin-list-item" key={note._id}>
+      {filteredNotes.map((note) => (
+        <div
+          className={`admin-list-item ${highlightedNoteId === note._id ? "note-uploaded-highlight" : ""}`}
+          key={note._id}
+        >
           <div>
             <strong>{note.title}</strong>
             <span className="table-secondary">
               {note.courseId?.courseName || "Course"}
+              {note.coursePartId
+                ? ` · ${courseParts(note.courseId?._id).find((part) => String(part._id) === String(note.coursePartId))?.name || "Course part"}`
+                : " · All parts"}
             </span>
           </div>
           <div className="table-actions">
@@ -559,6 +866,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                   _id: note._id,
                   title: note.title,
                   courseId: note.courseId?._id || "",
+                  coursePartId: note.coursePartId || "",
                   pdf: null,
                 })
               }
@@ -571,7 +879,13 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           </div>
         </div>
       ))}
-      {notes.length === 0 && <p className="empty-row">No published notes yet.</p>}
+      {filteredNotes.length === 0 && (
+        <p className="empty-row">
+          {notes.length
+            ? "No notes match your search and filters."
+            : "No published notes yet."}
+        </p>
+      )}
       {editNote && (
         <form className="admin-form" onSubmit={saveNote}>
           <h3>Edit note</h3>
@@ -585,7 +899,11 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           <select
             value={editNote.courseId}
             onChange={(e) =>
-              setEditNote({ ...editNote, courseId: e.target.value })
+              setEditNote({
+                ...editNote,
+                courseId: e.target.value,
+                coursePartId: "",
+              })
             }
             required
           >
@@ -593,6 +911,22 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
             {courses.map((course) => (
               <option key={course._id} value={course._id}>
                 {course.courseName}
+              </option>
+            ))}
+          </select>
+          <select
+            value={editNote.coursePartId || ""}
+            onChange={(e) =>
+              setEditNote({ ...editNote, coursePartId: e.target.value })
+            }
+            required={courseHasParts(editNote.courseId)}
+          >
+            <option value="">
+              {courseHasParts(editNote.courseId) ? "Select course part" : "All course parts"}
+            </option>
+            {courseParts(editNote.courseId).map((part) => (
+              <option key={part._id} value={part._id}>
+                {part.name}
               </option>
             ))}
           </select>
@@ -747,7 +1081,18 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           </div>
           <div className="student-header-actions">
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-            <button onClick={logout}>Logout</button>
+            <button
+              type="button"
+              className="button-secondary student-mobile-logout"
+              onClick={logout}
+              aria-label="Logout"
+              title="Logout"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 5H5v14h5v2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5v2Zm7.59 6-3.3-3.29 1.42-1.42L21.42 12l-5.71 5.71-1.42-1.42L17.59 13H9v-2h8.59Z" />
+              </svg>
+              <span>Logout</span>
+            </button>
           </div>
         </header>
         {msg && (
@@ -814,6 +1159,13 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                     <strong>{note.title}</strong>
                     <span className="table-secondary">
                       {note.courseId?.courseName || "Course"}
+                      {note.coursePartId
+                        ? ` · ${
+                            note.courseId?.parts?.find(
+                              (part) => String(part._id) === String(note.coursePartId),
+                            )?.name || "Course part"
+                          }`
+                        : " · All parts"}
                     </span>
                   </div>
                   <button onClick={() => view(note)}>Open notes</button>
@@ -842,6 +1194,23 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
           <Brand />
           <div className="admin-mobile-actions">
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+            <button
+              type="button"
+              className="button-secondary admin-refresh-button"
+              onClick={refreshAdminData}
+              disabled={refreshingAdminData}
+              aria-label="Refresh admin panel"
+              title="Refresh admin panel"
+            >
+              <svg
+                className={refreshingAdminData ? "is-spinning" : ""}
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M20 7v5h-5M4 17v-5h5" />
+                <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" />
+              </svg>
+            </button>
             <button
               type="button"
               className="button-secondary admin-mobile-logout"
@@ -888,7 +1257,26 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
             <h1>{navigation.find(([id]) => id === section)?.[1]}</h1>
           </div>
           <Brand />
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+          <div className="admin-topbar-actions">
+            <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+            <button
+              type="button"
+              className="button-secondary admin-refresh-button"
+              onClick={refreshAdminData}
+              disabled={refreshingAdminData}
+              aria-label="Refresh admin panel"
+              title="Refresh admin panel"
+            >
+              <svg
+                className={refreshingAdminData ? "is-spinning" : ""}
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M20 7v5h-5M4 17v-5h5" />
+                <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" />
+              </svg>
+            </button>
+          </div>
           <button
             type="button"
             className="button-secondary admin-mobile-logout"
@@ -1013,7 +1401,28 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
               />
               <button>Add course</button>
             </form>
-            {courseEditor}
+            <form className="admin-form" onSubmit={addCoursePart}>
+              <select
+                value={coursePartCourseId}
+                onChange={(e) => setCoursePartCourseId(e.target.value)}
+                required
+              >
+                <option value="">Choose course for new part</option>
+                {courses.map((course) => (
+                  <option key={course._id} value={course._id}>
+                    {course.courseName}
+                  </option>
+                ))}
+              </select>
+              <input
+                placeholder="New course part name"
+                value={coursePartName}
+                onChange={(e) => setCoursePartName(e.target.value)}
+                maxLength={100}
+                required
+              />
+              <button>Add part</button>
+            </form>
             {courseList}
           </section>
         )}
@@ -1027,34 +1436,146 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                 </div>
               </div>
               <form className="admin-form" onSubmit={upload}>
-                <input
-                  placeholder="Notes title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                />
-                <select
-                  value={courseId}
-                  onChange={(e) => setCourseId(e.target.value)}
-                  required
-                >
-                  <option value="">Choose course</option>
-                  {courses.map((course) => (
-                    <option value={course._id} key={course._id}>
-                      {course.courseName}
+                <div className="note-upload-fields">
+                  <input
+                    placeholder="Notes title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    required
+                    disabled={isUploadingNote}
+                  />
+                  <select
+                    value={courseId}
+                    onChange={(e) => {
+                      setCourseId(e.target.value);
+                      setCoursePartId("");
+                    }}
+                    required
+                    disabled={isUploadingNote}
+                  >
+                    <option value="">Choose course</option>
+                    {courses.map((course) => (
+                      <option value={course._id} key={course._id}>
+                        {course.courseName}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={coursePartId}
+                    onChange={(e) => setCoursePartId(e.target.value)}
+                    required={courseHasParts(courseId)}
+                    disabled={!courseId || isUploadingNote}
+                  >
+                    <option value="">
+                      {courseHasParts(courseId)
+                        ? "Choose course part"
+                        : "All parts (no parts configured)"}
                     </option>
-                  ))}
-                </select>
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  onChange={(e) => setPdf(e.target.files?.[0] || null)}
-                  required
-                />
+                    {courseParts(courseId).map((part) => (
+                      <option key={part._id} value={part._id}>
+                        {part.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {courseId && !courseHasParts(courseId) && (
+                  <p className="small note-upload-hint">
+                    This course has no parts configured. Add parts in Courses if
+                    this PDF should be assigned to a specific part.
+                  </p>
+                )}
+                <label
+                  className={`pdf-dropzone ${isDraggingPdf ? "is-dragging" : ""} ${pdf ? "has-file" : ""}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (!isUploadingNote) setIsDraggingPdf(true);
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault();
+                    setIsDraggingPdf(false);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDraggingPdf(false);
+                    if (!isUploadingNote) choosePdf(e.dataTransfer.files?.[0]);
+                  }}
+                >
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={(e) => choosePdf(e.target.files?.[0])}
+                    required
+                    disabled={isUploadingNote}
+                    aria-label="Choose PDF to upload"
+                  />
+                  <span className="pdf-dropzone-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v5h14v-5" />
+                    </svg>
+                  </span>
+                  <strong>
+                    {isDraggingPdf
+                      ? "Drop your PDF here"
+                      : pdf
+                        ? "Choose a different PDF"
+                        : "Drag and drop a PDF here"}
+                  </strong>
+                  <span className="small">or click to browse · PDF up to 25 MB</span>
+                </label>
+                {pdf && (
+                  <div className="pdf-selected-file">
+                    <div>
+                      <strong>{pdf.name}</strong>
+                      <span className="small">
+                        {(pdf.size / (1024 * 1024)).toFixed(2)} MB · PDF
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="button-secondary"
+                      onClick={() => setPdf(null)}
+                      disabled={isUploadingNote}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
+                {pdfPreviewUrl && (
+                  <details className="pdf-preview">
+                    <summary>Preview first page</summary>
+                    <iframe
+                      src={`${pdfPreviewUrl}#page=1&toolbar=0`}
+                      title={`Preview of ${pdf.name}`}
+                    />
+                  </details>
+                )}
+                {isUploadingNote && (
+                  <div className="upload-progress" role="status">
+                    <div className="upload-progress-copy">
+                      <span>Uploading PDF…</span>
+                      <span>{uploadProgress}%</span>
+                    </div>
+                    <progress max="100" value={uploadProgress}>
+                      {uploadProgress}%
+                    </progress>
+                  </div>
+                )}
                 <p className="small">
-                  PDFs are uploaded without compression. For clear scanned notes, use a high-resolution source (150–300 DPI).
+                  PDFs upload without compression. Scanned documents are clearest
+                  at 150–300 DPI.
                 </p>
-                <button disabled={!pdf}>Upload PDF</button>
+                <button
+                  type="submit"
+                  disabled={
+                    !pdf ||
+                    !title.trim() ||
+                    !courseId ||
+                    (courseHasParts(courseId) && !coursePartId) ||
+                    isUploadingNote
+                  }
+                >
+                  {isUploadingNote ? "Uploading…" : "Upload PDF"}
+                </button>
               </form>
             </section>
             <section className="card">
@@ -1063,6 +1584,46 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                   <p className="eyebrow">Published materials</p>
                   <h2>Notes management</h2>
                 </div>
+              </div>
+              <div className="notes-filters">
+                <input
+                  type="search"
+                  placeholder="Search notes by title"
+                  value={notesSearch}
+                  onChange={(e) => setNotesSearch(e.target.value)}
+                  aria-label="Search notes by title"
+                />
+                <select
+                  value={notesFilterCourseId}
+                  onChange={(e) => {
+                    setNotesFilterCourseId(e.target.value);
+                    setNotesFilterPartId("");
+                  }}
+                  aria-label="Filter notes by course"
+                >
+                  <option value="">All courses</option>
+                  {courses.map((course) => (
+                    <option key={course._id} value={course._id}>
+                      {course.courseName}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={notesFilterPartId}
+                  onChange={(e) => setNotesFilterPartId(e.target.value)}
+                  disabled={!notesFilterCourseId}
+                  aria-label="Filter notes by course part"
+                >
+                  <option value="">All parts</option>
+                  {courseParts(notesFilterCourseId).map((part) => (
+                    <option key={part._id} value={part._id}>
+                      {part.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="small">
+                  Showing {filteredNotes.length} of {notes.length} notes
+                </span>
               </div>
               {notesList}
             </section>
