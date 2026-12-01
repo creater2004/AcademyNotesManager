@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import dns from 'node:dns';
 import mongoose from 'mongoose';
 import app from './app.js';
 import Session from './models/Session.js';
@@ -9,6 +10,12 @@ async function startServer() {
   const port = Number(process.env.PORT) || 5000;
   const mongoUri = process.env.MONGO_URI;
   if (!mongoUri) throw new Error('MONGO_URI is required');
+
+  const dnsServers = process.env.MONGO_DNS_SERVERS
+    ?.split(',')
+    .map((server) => server.trim())
+    .filter(Boolean);
+  if (dnsServers?.length) dns.setServers(dnsServers);
 
   await mongoose.connect(mongoUri);
   const collectionName = Session.collection.collectionName;

@@ -35,6 +35,8 @@ The backend exposes `GET /api/health`. MongoDB must be reachable from the Render
 
 For local development, set `CLIENT_URL` (or `CLIENT_ORIGIN`) to `http://localhost:5173`, and run the frontend and backend from their respective directories with `npm run dev`.
 
+If the backend reports `querySrv ECONNREFUSED` for MongoDB while Windows can resolve the Atlas SRV record, set `MONGO_DNS_SERVERS` in the server environment to one or more comma-separated DNS resolver addresses available on your network. This overrides Node.js DNS for the backend; leaving it unset uses the system default.
+
 ### Initial course catalog
 
 The initial catalog includes **Digital Marketing** and **Performance Marketing**. After deployment, run `npm run seed-courses` from the backend service environment (with its production `MONGO_URI`) to create or activate these courses. This command is safe to rerun and does not replace existing course descriptions.
