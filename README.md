@@ -35,12 +35,22 @@ The backend exposes `GET /api/health`. MongoDB must be reachable from the Render
 
 For local development, set `CLIENT_URL` (or `CLIENT_ORIGIN`) to `http://localhost:5173`, and run the frontend and backend from their respective directories with `npm run dev`.
 
-If the backend reports `querySrv ECONNREFUSED` for MongoDB while Windows can resolve the Atlas SRV record, set `MONGO_DNS_SERVERS` in the server environment to one or more comma-separated DNS resolver addresses available on your network. This overrides Node.js DNS for the backend; leaving it unset uses the system default.
+If the backend reports `querySrv ECONNREFUSED` for MongoDB while Windows can resolve the Atlas SRV record, set `MONGO_DNS_SERVERS` in the server environment to one or more comma-separated DNS resolver addresses available on your network. This overrides Node.js DNS for the backend and database seed scripts; leaving it unset uses the system default.
 
 ### Initial course catalog
 
 The initial catalog includes **Digital Marketing** and **Performance Marketing**. After deployment, run `npm run seed-courses` from the backend service environment (with its production `MONGO_URI`) to create or activate these courses. This command is safe to rerun and does not replace existing course descriptions.
 
 Students must select an active course when they first sign in. The account identified by `ADMIN_EMAIL` can sign in without selecting a course.
+
+### Admin account setup
+
+From the `server` directory, preview the account and proposed role/status without changing the database:
+
+```sh
+npm run seed-admin -- --dry-run
+```
+
+Run `npm run seed-admin` to grant the configured email the approved admin role. Existing account names are preserved; a new account is created with the name `Academy Admin`.
 
 Each Google account has one active browser/device session. Signing in on another device replaces the previous session; the previous browser is signed out on its next API request. The session token is saved in that browser to maintain login across reloads, and is also sent as a bearer token so browsers that block cross-site cookies can still authenticate API requests. Signing in again after deploying this change is required to save the token in an existing browser. Logout invalidates only the session used to log out, so an older browser cannot invalidate a newer login. Sessions expire after seven days. Announcements are stored in the shared MongoDB database and are shown to approved students when they sign in, based on the announcement's course audience.

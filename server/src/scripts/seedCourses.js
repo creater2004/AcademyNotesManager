@@ -1,12 +1,14 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import Course from '../models/Course.js';
+import { configureMongoDns } from '../config/mongoDns.js';
 
 const courseNames = ['Digital Marketing', 'Performance Marketing'];
 
 async function seedCourses() {
   if (!process.env.MONGO_URI) throw new Error('MONGO_URI is required');
 
+  configureMongoDns();
   await mongoose.connect(process.env.MONGO_URI);
   for (const courseName of courseNames) {
     await Course.findOneAndUpdate(

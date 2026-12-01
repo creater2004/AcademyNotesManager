@@ -1,7 +1,7 @@
 import 'dotenv/config';
-import dns from 'node:dns';
 import mongoose from 'mongoose';
 import app from './app.js';
+import { configureMongoDns } from './config/mongoDns.js';
 import Session from './models/Session.js';
 import Note from './models/Note.js';
 import { migrateLegacyPdfs } from './storage/pdfStorage.js';
@@ -11,12 +11,7 @@ async function startServer() {
   const mongoUri = process.env.MONGO_URI;
   if (!mongoUri) throw new Error('MONGO_URI is required');
 
-  const dnsServers = process.env.MONGO_DNS_SERVERS
-    ?.split(',')
-    .map((server) => server.trim())
-    .filter(Boolean);
-  if (dnsServers?.length) dns.setServers(dnsServers);
-
+  configureMongoDns();
   await mongoose.connect(mongoUri);
   const collectionName = Session.collection.collectionName;
   const collectionExists = await mongoose.connection.db
