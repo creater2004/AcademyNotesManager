@@ -198,21 +198,19 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     setPdfPreviewUrl(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [pdf]);
-  const loadAdminData = async () => {
+  const loadDashboardData = async () => {
     try {
-      const [studentResponse, courseResponse, announcementResponse, notesResponse] =
-        await Promise.all([
-          api.get("/api/admin/students"),
-          api.get("/api/courses"),
-          api.get("/api/admin/announcements"),
-          api.get("/api/notes"),
-        ]);
-      setStudents(studentResponse.data);
-      setCourses(courseResponse.data);
-      setAnnouncements(announcementResponse.data);
-      setNotes(notesResponse.data);
+      const { data } = await api.get("/api/dashboard");
+      setNotes(data.notes);
+      setAnnouncements(data.announcements);
+      if (user.role === "admin") {
+        setStudents(data.students);
+        setCourses(data.courses);
+      }
+      return true;
     } catch (e) {
-      setMsg(e.response?.data?.message || "Unable to load admin data");
+      setMsg(e.response?.data?.message || "Unable to load dashboard data");
+      return false;
     }
   };
   async function refreshAdminData() {
@@ -220,38 +218,13 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     setRefreshingAdminData(true);
     setMsg("");
     try {
-      const [studentResponse, courseResponse, announcementResponse, notesResponse] =
-        await Promise.all([
-          api.get("/api/admin/students"),
-          api.get("/api/courses"),
-          api.get("/api/admin/announcements"),
-          api.get("/api/notes"),
-        ]);
-      setStudents(studentResponse.data);
-      setCourses(courseResponse.data);
-      setAnnouncements(announcementResponse.data);
-      setNotes(notesResponse.data);
-      setMsg("Admin panel refreshed successfully");
-    } catch (e) {
-      setMsg(e.response?.data?.message || "Unable to refresh admin panel");
+      if (await loadDashboardData()) setMsg("Admin panel refreshed successfully");
     } finally {
       setRefreshingAdminData(false);
     }
   }
-  const loadAnnouncements = async () => {
-    try {
-      const response = await api.get("/api/announcements");
-      setAnnouncements(response.data);
-    } catch (e) {
-      setMsg(e.response?.data?.message || "Unable to load announcements");
-    }
-  };
   useEffect(() => {
-    if (user.role === "admin") loadAdminData();
-    else if (user.status === "approved") {
-      load();
-      loadAnnouncements();
-    }
+    if (user.status === "approved") loadDashboardData();
   }, [user]);
   useEffect(() => {
     if (user.status !== "approved") return undefined;
@@ -259,10 +232,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     let active = true;
     let timeoutId;
     const refreshDashboardData = async () => {
-      if (document.visibilityState === "visible") {
-        if (user.role === "admin") await loadAdminData();
-        else await Promise.all([load(), loadAnnouncements()]);
-      }
+      if (document.visibilityState === "visible") await loadDashboardData();
       if (active) timeoutId = window.setTimeout(refreshDashboardData, 2000);
     };
 
@@ -364,7 +334,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     try {
       await api.post("/api/admin/courses", { courseName });
       setCourseName("");
-      await loadAdminData();
+      await loadDashboardData();
       setMsg("Course added");
     } catch (e) {
       setMsg(e.response?.data?.message || "Unable to add course");
@@ -388,7 +358,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
       });
       setCoursePartName("");
       setCoursePartCourseId("");
-      await loadAdminData();
+      await loadDashboardData();
       setMsg("Course part added");
     } catch (e) {
       setMsg(e.response?.data?.message || "Unable to add course part");
@@ -398,7 +368,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     if (!confirm(`Delete part "${part.name}" from ${course.courseName}?`)) return;
     try {
       await api.delete(`/api/admin/courses/${course._id}/parts/${part._id}`);
-      await loadAdminData();
+      await loadDashboardData();
       setMsg("Course part deleted");
     } catch (e) {
       setMsg(e.response?.data?.message || "Unable to delete course part");
@@ -496,7 +466,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
       return;
     try {
       await api.delete(`/api/admin/courses/${c._id}`);
-      await loadAdminData();
+      await loadDashboardData();
       setMsg("Course deleted");
     } catch (e) {
       setMsg(e.response?.data?.message || "Could not delete course");
@@ -539,7 +509,7 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
         setMsg("Announcement published");
       }
       resetAnnouncementForm();
-      await loadAdminData();
+      await loadDashboardData();
     } catch (e) {
       setMsg(e.response?.data?.message || "Unable to save announcement");
     }

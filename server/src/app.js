@@ -8,6 +8,7 @@ import adminRoutes from './routes/admin.js';
 import notesRoutes from './routes/notes.js';
 import courseRoutes from './routes/courses.js';
 import announcementRoutes from './routes/announcements.js';
+import dashboardRoutes from './routes/dashboard.js';
 
 const app = express();
 const configuredOriginName = process.env.CLIENT_URL?.trim()
@@ -74,6 +75,7 @@ app.use(cors(corsOptions));
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+app.use('/api/dashboard', dashboardRoutes);
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 300 }));
 app.get('/api/health', (_, res) => res.status(200).json({ ok: true }));
 app.use('/api/auth', authRoutes);
