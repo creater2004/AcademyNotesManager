@@ -1126,26 +1126,62 @@ form {
   min-width: 220px;
 }
 
-.student-part-checkboxes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.student-parts-dropdown {
+  min-width: 0;
+}
+
+.student-parts-dropdown > summary {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--brand-border);
+  border-radius: 9px;
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.student-parts-dropdown[open] > summary {
+  border-color: var(--brand-accent);
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.student-parts-menu {
+  display: grid;
+  gap: 4px;
   max-width: 260px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--brand-border);
+  border-top: 0;
+  border-bottom-right-radius: 9px;
+  border-bottom-left-radius: 9px;
+  background: var(--brand-surface);
 }
 
 .student-part-checkbox {
   display: inline-flex;
   align-items: center;
+  width: 100%;
   gap: 6px;
   min-height: 32px;
-  padding: 5px 9px;
+  padding: 5px 8px;
   border: 1px solid var(--brand-border);
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--brand-surface);
   color: var(--brand-muted);
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+.student-part-select-all {
+  border-color: transparent;
+  border-bottom-color: var(--brand-border);
+  border-radius: 0;
+  color: var(--brand-ink);
 }
 
 .student-part-checkbox input {
@@ -1200,10 +1236,18 @@ body.app-theme-dark .admin-stat-card strong {
 body.app-theme-dark .button-secondary,
 body.app-theme-dark input,
 body.app-theme-dark select,
-body.app-theme-dark textarea {
+body.app-theme-dark textarea,
+body.app-theme-dark .student-parts-dropdown > summary,
+body.app-theme-dark .student-parts-menu {
   border-color: #596273;
   background: #303948;
   color: var(--brand-ink);
+}
+
+body.app-theme-dark .student-part-checkbox.selected {
+  border-color: #27894f;
+  background: #1f3b2b;
+  color: #b8f5ce;
 }
 
 body.app-theme-dark .button-secondary:hover:not(:disabled) {
@@ -1727,7 +1771,8 @@ body.app-theme-dark .announcement-form textarea {
   }
 
   .student-course-parts,
-  .student-part-checkboxes {
+  .student-parts-dropdown,
+  .student-parts-menu {
     max-width: 100%;
     min-width: 0;
   }

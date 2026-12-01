@@ -602,50 +602,37 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                   ];
                   const uniqueIds = [...new Set(assignedIds)];
                   const parts = courseParts(student.selectedCourse?._id);
+                  const allPartsSelected =
+                    parts.length > 0 &&
+                    parts.every((part) => uniqueIds.includes(String(part._id)));
                   return (
                     <div className="student-course-parts">
-                      <select
-                        aria-label={`Current active part for ${student.name}`}
-                        value={student.selectedCoursePart || ""}
-                        onChange={(e) =>
-                          assignCourse(
-                            student._id,
-                            student.selectedCourse?._id || "",
-                            e.target.value,
-                            uniqueIds,
-                          )
-                        }
-                        disabled={!student.selectedCourse}
-                      >
-                        <option value="">Select active part</option>
-                        {parts.map((part) => (
-                          <option key={part._id} value={part._id}>
-                            {part.name}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="student-part-checkboxes">
-                        {parts.map((part) => {
-                          const selected = uniqueIds.includes(String(part._id));
-                          return (
-                            <label
-                              className={`student-part-checkbox ${selected ? "selected" : ""}`}
-                              key={part._id}
-                            >
+                      {parts.length > 0 ? (
+                        <details className="student-parts-dropdown">
+                          <summary aria-label={`Select course parts for ${student.name}`}>
+                            Select parts ({uniqueIds.length}/{parts.length})
+                          </summary>
+                          <div
+                            className="student-parts-menu"
+                            role="group"
+                            aria-label={`Course parts for ${student.name}`}
+                          >
+                            <label className="student-part-checkbox student-part-select-all">
                               <input
                                 type="checkbox"
-                                checked={selected}
+                                checked={allPartsSelected}
                                 onChange={(e) => {
                                   const nextIds = e.target.checked
-                                    ? [...uniqueIds, String(part._id)]
-                                    : uniqueIds.filter(
-                                        (id) => id !== String(part._id),
-                                      );
-                                  const activePart =
-                                    String(student.selectedCoursePart) === String(part._id) &&
-                                    !e.target.checked
-                                      ? nextIds[0] || ""
-                                      : student.selectedCoursePart || nextIds[0] || "";
+                                    ? parts.map((part) => String(part._id))
+                                    : [];
+                                  const currentActivePart = String(
+                                    student.selectedCoursePart || "",
+                                  );
+                                  const activePart = e.target.checked
+                                    ? nextIds.includes(currentActivePart)
+                                      ? currentActivePart
+                                      : nextIds[0] || ""
+                                    : "";
                                   assignCourse(
                                     student._id,
                                     student.selectedCourse?._id || "",
@@ -654,14 +641,45 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
                                   );
                                 }}
                               />
-                              <span>{part.name}</span>
+                              <span>Select all</span>
                             </label>
-                          );
-                        })}
-                        {parts.length === 0 && (
-                          <span className="table-secondary">No parts available</span>
-                        )}
-                      </div>
+                            {parts.map((part) => {
+                              const partId = String(part._id);
+                              const selected = uniqueIds.includes(partId);
+                              return (
+                                <label
+                                  className={`student-part-checkbox ${selected ? "selected" : ""}`}
+                                  key={part._id}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={selected}
+                                    onChange={(e) => {
+                                      const nextIds = e.target.checked
+                                        ? [...new Set([...uniqueIds, partId])]
+                                        : uniqueIds.filter((id) => id !== partId);
+                                      const activePart =
+                                        String(student.selectedCoursePart) === partId &&
+                                        !e.target.checked
+                                          ? nextIds[0] || ""
+                                          : student.selectedCoursePart || nextIds[0] || "";
+                                      assignCourse(
+                                        student._id,
+                                        student.selectedCourse?._id || "",
+                                        activePart,
+                                        nextIds,
+                                      );
+                                    }}
+                                  />
+                                  <span>{part.name}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </details>
+                      ) : (
+                        <span className="table-secondary">No parts available</span>
+                      )}
                     </div>
                   );
                 })()}
