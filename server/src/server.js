@@ -73,8 +73,13 @@ async function startServer() {
   const server = app.listen(port, '0.0.0.0', () => {
     console.log(`API listening on 0.0.0.0:${port}`);
   });
-  server.on('error', (error) => {
+  server.on('error', async (error) => {
     console.error('HTTP server failed:', error);
+    try {
+      await mongoose.disconnect();
+    } catch (disconnectError) {
+      console.error('MongoDB disconnect failed after HTTP server error:', disconnectError);
+    }
     process.exitCode = 1;
   });
 }

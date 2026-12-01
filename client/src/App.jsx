@@ -71,10 +71,32 @@ function Login({ setUser, theme, onToggleTheme, sessionNotice, clearSessionNotic
   const [courseId, setCourseId] = useState("");
   const [message, setMessage] = useState("");
   useEffect(() => {
-    api
-      .get("/api/courses")
-      .then((r) => setCourses(r.data))
-      .catch(() => setMessage("API unavailable. Start the backend."));
+    let active = true;
+    let retryTimeout;
+    const loadCourses = async () => {
+      try {
+        const response = await api.get("/api/courses");
+        if (!active) return;
+        setCourses(response.data);
+        setMessage((current) =>
+          current === "API unavailable. Retrying…" ? "" : current,
+        );
+      } catch {
+        if (!active) return;
+        setMessage((current) =>
+          current && current !== "API unavailable. Retrying…"
+            ? current
+            : "API unavailable. Retrying…",
+        );
+        retryTimeout = window.setTimeout(loadCourses, 2000);
+      }
+    };
+
+    loadCourses();
+    return () => {
+      active = false;
+      window.clearTimeout(retryTimeout);
+    };
   }, []);
   async function onSuccess(res) {
     try {
