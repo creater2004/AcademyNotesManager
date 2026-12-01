@@ -92,6 +92,7 @@ router.patch('/students/:id/status', asyncHandler(async (req,res) => {
   if (!['approved','rejected','blocked','pending'].includes(status)) return res.status(400).json({message:'Invalid status'});
   const setUpdates = { status };
   const addToSet = {};
+  let validatedPartIds;
   if (courseId !== undefined) {
     if (!mongoose.isValidObjectId(courseId)) return res.status(400).json({message:'Invalid course'});
     const course = await Course.findById(courseId);
@@ -101,11 +102,13 @@ router.patch('/students/:id/status', asyncHandler(async (req,res) => {
       return res.status(400).json({message:'Select a course part before approval'});
     }
     if (Array.isArray(coursePartIds)) {
-      const validatedPartIds=[];
+      validatedPartIds=[];
       for (const id of coursePartIds) {
         const part = course.parts.id(id);
         if (!part) return res.status(400).json({message:'Invalid course part'});
-        validatedPartIds.push(part._id);
+        if (!validatedPartIds.some((selectedId) => String(selectedId) === String(part._id))) {
+          validatedPartIds.push(part._id);
+        }
       }
       setUpdates.selectedCourseParts=validatedPartIds;
     }
@@ -113,7 +116,14 @@ router.patch('/students/:id/status', asyncHandler(async (req,res) => {
       const part = course.parts.id(coursePartId);
       if (!part) return res.status(400).json({message:'Invalid course part'});
       setUpdates.selectedCoursePart = part._id;
-      addToSet.selectedCourseParts = part._id;
+      if (validatedPartIds) {
+        if (!validatedPartIds.some((selectedId) => String(selectedId) === String(part._id))) {
+          validatedPartIds.push(part._id);
+        }
+        setUpdates.selectedCourseParts = validatedPartIds;
+      } else {
+        addToSet.selectedCourseParts = part._id;
+      }
     } else {
       setUpdates.selectedCoursePart = null;
     }
