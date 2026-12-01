@@ -227,50 +227,6 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     if (user.role === "admin") loadAdminData();
     else if (user.status === "approved") loadAnnouncements();
   }, [user]);
-  useEffect(() => {
-    if (user.role !== "admin" && user.status !== "approved") return undefined;
-
-    let active = true;
-    let timeoutId;
-    const refreshLiveData = async () => {
-      try {
-        if (user.role === "admin") {
-          const [studentResponse, courseResponse, announcementResponse, notesResponse] =
-            await Promise.all([
-              api.get("/api/admin/students"),
-              api.get("/api/courses"),
-              api.get("/api/admin/announcements"),
-              api.get("/api/notes"),
-            ]);
-          if (!active) return;
-          setStudents(studentResponse.data);
-          setCourses(courseResponse.data);
-          setAnnouncements(announcementResponse.data);
-          setNotes(notesResponse.data);
-        } else {
-          const [notesResponse, announcementResponse] = await Promise.all([
-            api.get("/api/notes"),
-            api.get("/api/announcements"),
-          ]);
-          if (!active) return;
-          setNotes(notesResponse.data);
-          setAnnouncements(announcementResponse.data);
-        }
-      } catch (e) {
-        if (active) {
-          setMsg(e.response?.data?.message || "Unable to refresh dashboard data");
-        }
-      }
-
-      if (active) timeoutId = window.setTimeout(refreshLiveData, 2000);
-    };
-
-    timeoutId = window.setTimeout(refreshLiveData, 2000);
-    return () => {
-      active = false;
-      window.clearTimeout(timeoutId);
-    };
-  }, [user.role, user.status]);
   if (user.status !== "approved")
     return (
       <main className="card account-status-card">
