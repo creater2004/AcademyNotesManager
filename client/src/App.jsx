@@ -200,15 +200,17 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
   }, [pdf]);
   const loadAdminData = async () => {
     try {
-      const [studentResponse, courseResponse, announcementResponse] =
+      const [studentResponse, courseResponse, announcementResponse, notesResponse] =
         await Promise.all([
           api.get("/api/admin/students"),
           api.get("/api/courses"),
           api.get("/api/admin/announcements"),
+          api.get("/api/notes"),
         ]);
       setStudents(studentResponse.data);
       setCourses(courseResponse.data);
       setAnnouncements(announcementResponse.data);
+      setNotes(notesResponse.data);
     } catch (e) {
       setMsg(e.response?.data?.message || "Unable to load admin data");
     }
@@ -245,10 +247,31 @@ function Dashboard({ user, setUser, theme, onToggleTheme }) {
     }
   };
   useEffect(() => {
-    if (user.status === "approved") load();
     if (user.role === "admin") loadAdminData();
-    else if (user.status === "approved") loadAnnouncements();
+    else if (user.status === "approved") {
+      load();
+      loadAnnouncements();
+    }
   }, [user]);
+  useEffect(() => {
+    if (user.status !== "approved") return undefined;
+
+    let active = true;
+    let timeoutId;
+    const refreshDashboardData = async () => {
+      if (document.visibilityState === "visible") {
+        if (user.role === "admin") await loadAdminData();
+        else await Promise.all([load(), loadAnnouncements()]);
+      }
+      if (active) timeoutId = window.setTimeout(refreshDashboardData, 2000);
+    };
+
+    timeoutId = window.setTimeout(refreshDashboardData, 2000);
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [user.role, user.status]);
   if (user.status !== "approved")
     return (
       <main className="card account-status-card">
